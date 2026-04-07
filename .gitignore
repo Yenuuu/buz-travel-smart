@@ -1,0 +1,15 @@
+# Flutter
+buz-app/.dart_tool/
+buz-app/build/
+buz-app/.flutter-plugins
+buz-app/.flutter-plugins-dependencies
+buz-app/android/.gradle/
+
+# Node.js
+buz-backend/node_modules/
+buz-backend/.env
+
+# General
+.DS_Store
+*.log
+Thumbs.db

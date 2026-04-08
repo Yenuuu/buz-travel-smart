@@ -13,3 +13,42 @@ buz-backend/.env
 .DS_Store
 *.log
 Thumbs.db
+
+You are building BuZ – Travel Smart, a Flutter mobile app for Sri Lanka's bus transport system.
+
+Tech stack:
+- Frontend: Flutter (Android-focused)
+- Backend: Node.js / Express
+- Database: PostgreSQL with Prisma ORM
+- Auth: JWT + Argon2 (use the argon2 npm package — NOT bcrypt)
+- Maps: Google Maps Flutter + Directions API
+- Chatbot: OpenAI API (gpt-4o-mini) or Gemini API
+- Real-time: Socket.io
+
+Folder structure:
+- /buz-app        → Flutter frontend
+- /buz-backend    → Node.js backend
+
+Design system:
+- Primary color: #2563EB (Blue)
+- Background: #FFFFFF
+- Surface: #F8FAFF
+- Text: #1E293B
+- Muted text: #64748B
+- Error/SOS: #EF4444
+- Success: #22C55E
+- Font: Use Google Fonts — 'Inter' for body, 'Poppins' for headings
+- Rounded card corners (borderRadius 12-16px)
+- Subtle box shadows on cards
+
+Rules:
+- Use Prisma for ALL database queries — never raw SQL
+- Use argon2.hash / argon2.verify for all passwords and PINs
+- Use JWT with 30-day expiry, sent as Authorization: Bearer <token>
+- Journey activation uses GEOFENCING (150m proximity) — NOT QR codes
+- ETA is calculated with Haversine + speed formula — no ML models
+- Seat bookings are only valid from the first stop of a route
+- Seat availability is estimated — show a disclaimer on the UI
+- For any modifications to approved records, bus owners must contact admin
+- Write modular, well-commented code
+- Never add packages outside the stack without asking

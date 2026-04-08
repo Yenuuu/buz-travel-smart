@@ -14,6 +14,11 @@ buz-backend/.env
 *.log
 Thumbs.db
 
+node_modules/
+.dart_tool/
+build/
+.env
+
 You are building BuZ – Travel Smart, a Flutter mobile app for Sri Lanka's bus transport system.
 
 Tech stack:
@@ -52,3 +57,5 @@ Rules:
 - For any modifications to approved records, bus owners must contact admin
 - Write modular, well-commented code
 - Never add packages outside the stack without asking
+
+

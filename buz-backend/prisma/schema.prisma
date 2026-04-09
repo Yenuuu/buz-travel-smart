@@ -1,13 +1,146 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// BuZ - Sri Lankan Real-Time Bus Tracking App
+// Prisma Schema
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum Role {
+  PASSENGER
+  BUS_OWNER
+  DRIVER
+  ADMIN
+}
+
+enum BusType {
+  AC
+  NON_AC
+}
+
+enum TripStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum OccupancyLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ─────────────────────────────────────────────
+// Models
+// ─────────────────────────────────────────────
+
+model User {
+  id         Int      @id @default(autoincrement())
+  name       String
+  email      String   @unique
+  password   String
+  phone      String?
+  role       Role     @default(PASSENGER)
+  isVerified Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  busOwner  BusOwner?
+  driver    Driver?
+  sosAlerts SosAlert[]
+}
+
+model BusOwner {
+  id           Int     @id @default(autoincrement())
+  userId       Int     @unique
+  businessName String
+  isApproved   Boolean @default(false)
+
+  user  User  @relation(fields: [userId], references: [id])
+  buses Bus[]
+}
+
+model Driver {
+  id            Int     @id @default(autoincrement())
+  userId        Int     @unique
+  licenseNumber String  @unique
+  isApproved    Boolean @default(false)
+
+  user  User   @relation(fields: [userId], references: [id])
+  trips Trip[]
+}
+
+model Bus {
+  id         Int     @id @default(autoincrement())
+  busOwnerId Int
+  busNumber  String  @unique
+  type       BusType
+  capacity   Int
+  isActive   Boolean @default(true)
+
+  busOwner BusOwner @relation(fields: [busOwnerId], references: [id])
+  trips    Trip[]
+}
+
+model Route {
+  id            Int    @id @default(autoincrement())
+  routeNumber   String @unique
+  startLocation String
+  endLocation   String
+
+  stops Stop[]
+  trips Trip[]
+}
+
+model Stop {
+  id        Int    @id @default(autoincrement())
+  routeId   Int
+  stopName  String
+  latitude  Float
+  longitude Float
+  order     Int
+
+  route Route @relation(fields: [routeId], references: [id])
+}
+
+model Trip {
+  id               Int            @id @default(autoincrement())
+  busId            Int
+  routeId          Int
+  driverId         Int
+  status           TripStatus     @default(SCHEDULED)
+  startedAt        DateTime?
+  completedAt      DateTime?
+  currentLatitude  Float?
+  currentLongitude Float?
+  currentSpeed     Float?
+  occupancy        OccupancyLevel @default(LOW)
+  createdAt        DateTime       @default(now())
+
+  bus       Bus        @relation(fields: [busId], references: [id])
+  route     Route      @relation(fields: [routeId], references: [id])
+  driver    Driver     @relation(fields: [driverId], references: [id])
+  sosAlerts SosAlert[]
+}
+
+model SosAlert {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  tripId     Int?
+  latitude   Float
+  longitude  Float
+  message    String?
+  isResolved Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id])
+  trip Trip? @relation(fields: [tripId], references: [id])
 }

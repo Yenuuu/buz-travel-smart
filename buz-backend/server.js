@@ -9,6 +9,7 @@ require('dotenv').config();
 // ── Route imports ──────────────────────────────────────────────────────────────
 const authRoutes  = require('./src/routes/auth');
 const adminRoutes = require('./src/routes/admin');
+const ownerRoutes = require('./src/routes/owner');
 // Placeholder route files (empty routers for now)
 const userRoutes  = require('./src/routes/user.routes');
 const tripRoutes  = require('./src/routes/trip.routes');
@@ -48,6 +49,7 @@ app.get('/health', (req, res) => {
 // ── Route Mountings ────────────────────────────────────────────────────────────
 app.use('/api/auth',  authRoutes);       // auth-rate-limited internally (10/15min)
 app.use('/api/admin', adminRoutes);      // requires ADMIN JWT
+app.use('/api/owner', ownerRoutes);      // requires BUS_OWNER JWT
 app.use('/api/users', userRoutes);
 app.use('/api/trips', tripRoutes);
 

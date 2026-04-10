@@ -10,9 +10,10 @@ require('dotenv').config();
 const authRoutes  = require('./src/routes/auth');
 const adminRoutes = require('./src/routes/admin');
 const ownerRoutes = require('./src/routes/owner');
+const driverRoutes = require('./src/routes/driver');
+const tripRoutes  = require('./src/routes/trip');
 // Placeholder route files (empty routers for now)
 const userRoutes  = require('./src/routes/user.routes');
-const tripRoutes  = require('./src/routes/trip.routes');
 
 const app = express();
 const server = http.createServer(app);
@@ -23,6 +24,8 @@ const io = new Server(server, {
     methods: ['GET', 'POST'],
   },
 });
+
+app.set('io', io);
 
 const PORT = process.env.PORT || 3000;
 
@@ -50,12 +53,30 @@ app.get('/health', (req, res) => {
 app.use('/api/auth',  authRoutes);       // auth-rate-limited internally (10/15min)
 app.use('/api/admin', adminRoutes);      // requires ADMIN JWT
 app.use('/api/owner', ownerRoutes);      // requires BUS_OWNER JWT
+app.use('/api/driver', driverRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/trips', tripRoutes);
 
 // ── Socket.io ─────────────────────────────────────────────────────────────────
+// ── Socket.io ─────────────────────────────────────────────────────────────────
 io.on('connection', (socket) => {
   console.log('Client connected:', socket.id);
+
+  socket.on('join-trip', ({ tripSessionId }) => {
+    socket.join(`trip-${tripSessionId}`);
+    console.log(`Socket ${socket.id} joined trip-${tripSessionId}`);
+  });
+
+  socket.on('location', (data) => {
+    // Broadcast location to all clients tracking this trip route/bus
+    // Depending on specific frontend needs, can broadcast to room or namespace
+    io.to(`trip-${data.tripSessionId}`).emit('location_update', data);
+  });
+
+  socket.on('end', ({ tripSessionId }) => {
+    socket.broadcast.to(`trip-${tripSessionId}`).emit('journey_ended', { tripSessionId });
+  });
+
   socket.on('disconnect', () => {
     console.log('Client disconnected:', socket.id);
   });

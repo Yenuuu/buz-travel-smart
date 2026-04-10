@@ -1,0 +1,106 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
+import '../constants.dart';
+import 'auth_service.dart';
+
+class ApiService {
+  final AuthService _authService = AuthService();
+  // Provide a key or navigator reference to handle global 401s if possible,
+  // but for simplicity we will throw an exception or handle it per screen.
+  // A global navigation handler could be set up using a root NavigationKey.
+
+  Future<Map<String, String>> _getHeaders() async {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+    };
+    final token = await _authService.getToken();
+    if (token != null) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  void _handleUnauthorized() async {
+    await _authService.logout();
+    // Assuming you have a way to navigate to login. 
+    // Usually handled by triggering state changes or using navigatorKey in main.dart
+  }
+
+  dynamic _processResponse(http.Response response) {
+    if (response.statusCode == 401) {
+      _handleUnauthorized();
+      throw Exception('Unauthorized');
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isNotEmpty) {
+        return jsonDecode(response.body);
+      }
+      return null;
+    } else {
+      String errorMessage = 'Request failed with status: ${response.statusCode}';
+      try {
+        final errorBody = jsonDecode(response.body);
+        if (errorBody['error'] != null) {
+          errorMessage = errorBody['error'];
+        } else if (errorBody['errors'] != null) {
+          // express-validator format
+          errorMessage = errorBody['errors'][0]['msg'] ?? errorMessage;
+        }
+      } catch (_) {}
+      throw Exception(errorMessage);
+    }
+  }
+
+  Future<dynamic> get(String endpoint) async {
+    final headers = await _getHeaders();
+    try {
+      final response = await http.get(Uri.parse('$BASE_URL$endpoint'), headers: headers);
+      return _processResponse(response);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> post(String endpoint, Map<String, dynamic> body) async {
+    final headers = await _getHeaders();
+    try {
+      final response = await http.post(
+        Uri.parse('$BASE_URL$endpoint'),
+        headers: headers,
+        body: jsonEncode(body),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> patch(String endpoint, Map<String, dynamic> body) async {
+    final headers = await _getHeaders();
+    try {
+      final response = await http.patch(
+        Uri.parse('$BASE_URL$endpoint'),
+        headers: headers,
+        body: jsonEncode(body),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> delete(String endpoint) async {
+    final headers = await _getHeaders();
+    try {
+      final response = await http.delete(
+        Uri.parse('$BASE_URL$endpoint'),
+        headers: headers,
+      );
+      return _processResponse(response);
+    } catch (e) {
+      rethrow;
+    }
+  }
+}

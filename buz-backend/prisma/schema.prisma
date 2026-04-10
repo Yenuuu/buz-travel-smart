@@ -1,8 +1,9 @@
-// BuZ - Sri Lankan Real-Time Bus Tracking App
-// Prisma Schema
+// BuZ Travel Smart — Prisma Schema
+// PostgreSQL datasource
 
 generator client {
   provider = "prisma-client"
+  output   = "../generated/prisma"
 }
 
 datasource db {
@@ -10,13 +11,12 @@ datasource db {
 }
 
 // ─────────────────────────────────────────────
-// Enums
+// ENUMS
 // ─────────────────────────────────────────────
 
 enum Role {
   PASSENGER
   BUS_OWNER
-  DRIVER
   ADMIN
 }
 
@@ -25,122 +25,254 @@ enum BusType {
   NON_AC
 }
 
-enum TripStatus {
-  SCHEDULED
-  ACTIVE
-  COMPLETED
-  CANCELLED
+enum BusStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
-enum OccupancyLevel {
-  LOW
-  MEDIUM
-  HIGH
+enum DriverStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SeatPaymentStatus {
+  PENDING
+  PAID
 }
 
 // ─────────────────────────────────────────────
-// Models
+// USER
 // ─────────────────────────────────────────────
 
 model User {
-  id         Int      @id @default(autoincrement())
-  name       String
-  email      String   @unique
-  password   String
-  phone      String?
-  role       Role     @default(PASSENGER)
-  isVerified Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String
+  passwordHash String
+  role         Role     @default(PASSENGER)
+  createdAt    DateTime @default(now())
 
-  busOwner  BusOwner?
-  driver    Driver?
-  sosAlerts SosAlert[]
+  // Relations
+  ownedBuses      Bus[]            @relation("BusOwner")
+  ownedDrivers    Driver[]         @relation("DriverOwner")
+  boardingSessions BoardingSession[]
+  seatBookings    SeatBooking[]
+  journeyHistories JourneyHistory[]
 }
 
-model BusOwner {
-  id           Int     @id @default(autoincrement())
-  userId       Int     @unique
-  businessName String
-  isApproved   Boolean @default(false)
-
-  user  User  @relation(fields: [userId], references: [id])
-  buses Bus[]
-}
-
-model Driver {
-  id            Int     @id @default(autoincrement())
-  userId        Int     @unique
-  licenseNumber String  @unique
-  isApproved    Boolean @default(false)
-
-  user  User   @relation(fields: [userId], references: [id])
-  trips Trip[]
-}
-
-model Bus {
-  id         Int     @id @default(autoincrement())
-  busOwnerId Int
-  busNumber  String  @unique
-  type       BusType
-  capacity   Int
-  isActive   Boolean @default(true)
-
-  busOwner BusOwner @relation(fields: [busOwnerId], references: [id])
-  trips    Trip[]
-}
+// ─────────────────────────────────────────────
+// ROUTE & STOP
+// ─────────────────────────────────────────────
 
 model Route {
-  id            Int    @id @default(autoincrement())
-  routeNumber   String @unique
-  startLocation String
-  endLocation   String
+  id          String  @id @default(uuid())
+  routeNumber String  @unique
+  name        String
+  description String?
 
-  stops Stop[]
-  trips Trip[]
+  buses  Bus[]
+  stops  Stop[]
+  fares  Fare[]
 }
 
 model Stop {
-  id        Int    @id @default(autoincrement())
-  routeId   Int
-  stopName  String
+  id        String @id @default(uuid())
+  routeId   String
+  route     Route  @relation(fields: [routeId], references: [id])
+  name      String
+  sequence  Int
   latitude  Float
   longitude Float
-  order     Int
 
-  route Route @relation(fields: [routeId], references: [id])
+  faresFrom      Fare[]           @relation("FareFrom")
+  faresTo        Fare[]           @relation("FareTo")
+  boardingsFrom  BoardingSession[] @relation("BoardingFrom")
+  boardingsTo    BoardingSession[] @relation("BoardingTo")
 }
 
-model Trip {
-  id               Int            @id @default(autoincrement())
-  busId            Int
-  routeId          Int
-  driverId         Int
-  status           TripStatus     @default(SCHEDULED)
-  startedAt        DateTime?
-  completedAt      DateTime?
+model Fare {
+  id          String @id @default(uuid())
+  routeId     String
+  route       Route  @relation(fields: [routeId], references: [id])
+  fromStopId  String
+  fromStop    Stop   @relation("FareFrom", fields: [fromStopId], references: [id])
+  toStopId    String
+  toStop      Stop   @relation("FareTo", fields: [toStopId], references: [id])
+  basePrice   Float  // 12 LKR per section/stop segment
+  acSurcharge Float  // 5 LKR per section for AC buses
+}
+
+// ─────────────────────────────────────────────
+// BUS
+// ─────────────────────────────────────────────
+
+model Bus {
+  id                 String    @id @default(uuid())
+  busOwnerId         String
+  busOwner           User      @relation("BusOwner", fields: [busOwnerId], references: [id])
+  plateNumber        String    @unique
+  type               BusType
+  routeId            String
+  route              Route     @relation(fields: [routeId], references: [id])
+  seatBookingEnabled Boolean   @default(false)
+  seatPlanJson       String?   // JSON layout of seats
+  timeSlots          String?   // JSON array e.g. ["06:00","09:00","14:00","18:00"]
+  status             BusStatus @default(PENDING)
+  createdAt          DateTime  @default(now())
+
+  assignments    BusDriverAssignment[]
+  device         BusDevice?
+  tripSessions   TripSession[]
+  seatBookings   SeatBooking[]
+}
+
+// ─────────────────────────────────────────────
+// DRIVER
+// ─────────────────────────────────────────────
+
+model Driver {
+  id              String       @id @default(uuid())
+  busOwnerId      String
+  busOwner        User         @relation("DriverOwner", fields: [busOwnerId], references: [id])
+  name            String
+  nicNumber       String
+  nicImageUrl     String
+  licenseImageUrl String
+  pinHash         String       // Argon2-hashed 4-digit PIN
+  status          DriverStatus @default(PENDING)
+  createdAt       DateTime     @default(now())
+
+  assignments  BusDriverAssignment[]
+  tripSessions TripSession[]
+}
+
+// ─────────────────────────────────────────────
+// BUS–DRIVER ASSIGNMENT
+// ─────────────────────────────────────────────
+
+model BusDriverAssignment {
+  id       String @id @default(uuid())
+  busId    String
+  bus      Bus    @relation(fields: [busId], references: [id])
+  driverId String
+  driver   Driver @relation(fields: [driverId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// BUS DEVICE (IoT / tablet auth)
+// ─────────────────────────────────────────────
+
+model BusDevice {
+  id           String @id @default(uuid())
+  busId        String @unique
+  bus          Bus    @relation(fields: [busId], references: [id])
+  passwordHash String // Argon2-hashed device password
+}
+
+// ─────────────────────────────────────────────
+// TRIP SESSION
+// ─────────────────────────────────────────────
+
+model TripSession {
+  id               String    @id @default(uuid())
+  busId            String
+  bus              Bus       @relation(fields: [busId], references: [id])
+  driverId         String
+  driver           Driver    @relation(fields: [driverId], references: [id])
+  startedAt        DateTime  @default(now())
+  endedAt          DateTime?
+  isActive         Boolean   @default(true)
   currentLatitude  Float?
   currentLongitude Float?
-  currentSpeed     Float?
-  occupancy        OccupancyLevel @default(LOW)
-  createdAt        DateTime       @default(now())
+  currentSpeedKmh  Float?
 
-  bus       Bus        @relation(fields: [busId], references: [id])
-  route     Route      @relation(fields: [routeId], references: [id])
-  driver    Driver     @relation(fields: [driverId], references: [id])
-  sosAlerts SosAlert[]
+  boardingSessions BoardingSession[]
 }
 
-model SosAlert {
-  id         Int      @id @default(autoincrement())
-  userId     Int
-  tripId     Int?
-  latitude   Float
-  longitude  Float
-  message    String?
-  isResolved Boolean  @default(false)
-  createdAt  DateTime @default(now())
+// ─────────────────────────────────────────────
+// BOARDING SESSION
+// ─────────────────────────────────────────────
 
-  user User  @relation(fields: [userId], references: [id])
-  trip Trip? @relation(fields: [tripId], references: [id])
+model BoardingSession {
+  id                  String      @id @default(uuid())
+  userId              String
+  user                User        @relation(fields: [userId], references: [id])
+  tripSessionId       String
+  tripSession         TripSession @relation(fields: [tripSessionId], references: [id])
+  fromStopId          String
+  fromStop            Stop        @relation("BoardingFrom", fields: [fromStopId], references: [id])
+  toStopId            String
+  toStop              Stop        @relation("BoardingTo", fields: [toStopId], references: [id])
+  geofenceTriggeredAt DateTime    @default(now())
+  boardingConfirmedAt DateTime?
+  isActive            Boolean     @default(true)
+  lastVerifiedAt      DateTime?
+
+  sosEvents   SosEvent[]
+  complaints  Complaint[]
+}
+
+// ─────────────────────────────────────────────
+// SEAT BOOKING
+// ─────────────────────────────────────────────
+
+model SeatBooking {
+  id            String            @id @default(uuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id])
+  busId         String
+  bus           Bus               @relation(fields: [busId], references: [id])
+  seatNumber    String
+  travelDate    DateTime
+  timeSlot      String
+  fromStopId    String
+  toStopId      String
+  paymentStatus SeatPaymentStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+}
+
+// ─────────────────────────────────────────────
+// SOS EVENT
+// ─────────────────────────────────────────────
+
+model SosEvent {
+  id                String          @id @default(uuid())
+  boardingSessionId String
+  boardingSession   BoardingSession @relation(fields: [boardingSessionId], references: [id])
+  triggeredAt       DateTime        @default(now())
+  latitude          Float
+  longitude         Float
+}
+
+// ─────────────────────────────────────────────
+// COMPLAINT
+// ─────────────────────────────────────────────
+
+model Complaint {
+  id                String          @id @default(uuid())
+  boardingSessionId String
+  boardingSession   BoardingSession @relation(fields: [boardingSessionId], references: [id])
+  description       String
+  createdAt         DateTime        @default(now())
+}
+
+// ─────────────────────────────────────────────
+// JOURNEY HISTORY
+// ─────────────────────────────────────────────
+
+model JourneyHistory {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  fromStopId    String
+  toStopId      String
+  busId         String
+  tripSessionId String
+  fareCharged   Float
+  rating        Int?     // 1–5 stars, nullable — filled after journey ends
+  feedback      String?  // Optional text feedback
+  travelledAt   DateTime @default(now())
 }

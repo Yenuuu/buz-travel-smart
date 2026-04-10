@@ -2,9 +2,9 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const argon2 = require('argon2');
 const rateLimit = require('express-rate-limit');
-// After running `npx prisma migrate dev`, switch this import to:
-//   require('../../../generated/prisma')
-const { PrismaClient } = require('@prisma/client');
+// After running `npx prisma migrate dev`, the client is generated at:
+//   buz-backend/generated/prisma  (path relative to src/routes/ = ../../generated/prisma)
+const { PrismaClient } = require('../../generated/prisma');
 const { generateToken } = require('../utils/jwt');
 
 const router = express.Router();

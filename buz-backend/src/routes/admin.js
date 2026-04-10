@@ -1,0 +1,322 @@
+const express = require('express');
+const { body, param, validationResult } = require('express-validator');
+// Generated after `npx prisma migrate dev`; path is relative to src/routes/
+const { PrismaClient } = require('../../generated/prisma');
+const { verifyToken, requireRole } = require('../middleware/auth');
+
+const router = express.Router();
+const prisma = new PrismaClient();
+
+// All admin routes require authentication + ADMIN role
+router.use(verifyToken);
+router.use(requireRole('ADMIN'));
+
+// ─── Helper ───────────────────────────────────────────────────────────────────
+function handleValidation(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    res.status(422).json({ errors: errors.array() });
+    return true;
+  }
+  return false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ROUTE MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+
+// POST /api/admin/routes — create a new route
+router.post(
+  '/routes',
+  [
+    body('routeNumber').trim().notEmpty().withMessage('routeNumber is required'),
+    body('name').trim().notEmpty().withMessage('name is required'),
+    body('description').optional().trim(),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { routeNumber, name, description } = req.body;
+    try {
+      const existing = await prisma.route.findUnique({ where: { routeNumber } });
+      if (existing) return res.status(409).json({ error: 'Route number already exists' });
+
+      const route = await prisma.route.create({ data: { routeNumber, name, description } });
+      res.status(201).json(route);
+    } catch (err) {
+      console.error('[POST /routes]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// GET /api/admin/routes — list all routes
+router.get('/routes', async (req, res) => {
+  try {
+    const routes = await prisma.route.findMany({
+      orderBy: { routeNumber: 'asc' },
+      include: { _count: { select: { stops: true, buses: true } } },
+    });
+    res.json(routes);
+  } catch (err) {
+    console.error('[GET /routes]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// STOP MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+
+// POST /api/admin/stops — create a stop
+router.post(
+  '/stops',
+  [
+    body('routeId').trim().notEmpty().withMessage('routeId is required'),
+    body('name').trim().notEmpty().withMessage('name is required'),
+    body('sequence').isInt({ min: 1 }).withMessage('sequence must be a positive integer'),
+    body('latitude').isFloat().withMessage('latitude must be a float'),
+    body('longitude').isFloat().withMessage('longitude must be a float'),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { routeId, name, sequence, latitude, longitude } = req.body;
+    try {
+      const route = await prisma.route.findUnique({ where: { id: routeId } });
+      if (!route) return res.status(404).json({ error: 'Route not found' });
+
+      const stop = await prisma.stop.create({
+        data: { routeId, name, sequence, latitude, longitude },
+      });
+      res.status(201).json(stop);
+    } catch (err) {
+      console.error('[POST /stops]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// GET /api/admin/routes/:routeId/stops — stops ordered by sequence ASC
+router.get('/routes/:routeId/stops', async (req, res) => {
+  const { routeId } = req.params;
+  try {
+    const route = await prisma.route.findUnique({ where: { id: routeId } });
+    if (!route) return res.status(404).json({ error: 'Route not found' });
+
+    const stops = await prisma.stop.findMany({
+      where: { routeId },
+      orderBy: { sequence: 'asc' },
+    });
+    res.json(stops);
+  } catch (err) {
+    console.error('[GET /routes/:routeId/stops]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FARE MANAGEMENT (Sri Lankan Fare Stage/Section System)
+// ══════════════════════════════════════════════════════════════════════════════
+
+// POST /api/admin/fares — create a fare
+router.post(
+  '/fares',
+  [
+    body('routeId').trim().notEmpty().withMessage('routeId is required'),
+    body('fromStopId').trim().notEmpty().withMessage('fromStopId is required'),
+    body('toStopId').trim().notEmpty().withMessage('toStopId is required'),
+    body('basePrice').isFloat({ min: 0 }).withMessage('basePrice must be a non-negative number'),
+    body('acSurcharge').isFloat({ min: 0 }).withMessage('acSurcharge must be a non-negative number'),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { routeId, fromStopId, toStopId, basePrice, acSurcharge } = req.body;
+    try {
+      // Validate existence
+      const [route, fromStop, toStop] = await Promise.all([
+        prisma.route.findUnique({ where: { id: routeId } }),
+        prisma.stop.findUnique({ where: { id: fromStopId } }),
+        prisma.stop.findUnique({ where: { id: toStopId } }),
+      ]);
+      if (!route) return res.status(404).json({ error: 'Route not found' });
+      if (!fromStop) return res.status(404).json({ error: 'fromStop not found' });
+      if (!toStop) return res.status(404).json({ error: 'toStop not found' });
+      if (fromStop.sequence >= toStop.sequence) {
+        return res.status(400).json({ error: 'fromStop sequence must be less than toStop sequence' });
+      }
+
+      const fare = await prisma.fare.create({
+        data: { routeId, fromStopId, toStopId, basePrice, acSurcharge },
+        include: { fromStop: true, toStop: true },
+      });
+      res.status(201).json(fare);
+    } catch (err) {
+      console.error('[POST /fares]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// PATCH /api/admin/fares/:fareId — update fare prices
+router.patch(
+  '/fares/:fareId',
+  [
+    param('fareId').trim().notEmpty(),
+    body('basePrice').optional().isFloat({ min: 0 }),
+    body('acSurcharge').optional().isFloat({ min: 0 }),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { fareId } = req.params;
+    const { basePrice, acSurcharge } = req.body;
+    try {
+      const fare = await prisma.fare.findUnique({ where: { id: fareId } });
+      if (!fare) return res.status(404).json({ error: 'Fare not found' });
+
+      const updated = await prisma.fare.update({
+        where: { id: fareId },
+        data: {
+          ...(basePrice !== undefined && { basePrice }),
+          ...(acSurcharge !== undefined && { acSurcharge }),
+        },
+        include: { fromStop: true, toStop: true },
+      });
+      res.json(updated);
+    } catch (err) {
+      console.error('[PATCH /fares/:fareId]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// GET /api/admin/routes/:routeId/fares — all fares for a route
+router.get('/routes/:routeId/fares', async (req, res) => {
+  const { routeId } = req.params;
+  try {
+    const fares = await prisma.fare.findMany({
+      where: { routeId },
+      include: { fromStop: true, toStop: true },
+      orderBy: [{ fromStop: { sequence: 'asc' } }, { toStop: { sequence: 'asc' } }],
+    });
+    res.json(fares);
+  } catch (err) {
+    console.error('[GET /routes/:routeId/fares]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BUS APPROVAL MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+
+// GET /api/admin/pending-buses
+router.get('/pending-buses', async (req, res) => {
+  try {
+    const buses = await prisma.bus.findMany({
+      where: { status: 'PENDING' },
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+        route: { select: { routeNumber: true, name: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    res.json(buses);
+  } catch (err) {
+    console.error('[GET /pending-buses]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/buses/:id/approve
+router.patch('/buses/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const bus = await prisma.bus.findUnique({ where: { id } });
+    if (!bus) return res.status(404).json({ error: 'Bus not found' });
+
+    const updated = await prisma.bus.update({
+      where: { id },
+      data: { status: 'APPROVED' },
+    });
+    res.json({ message: 'Bus approved', bus: updated });
+  } catch (err) {
+    console.error('[PATCH /buses/:id/approve]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/buses/:id/reject
+router.patch('/buses/:id/reject', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const bus = await prisma.bus.findUnique({ where: { id } });
+    if (!bus) return res.status(404).json({ error: 'Bus not found' });
+
+    const updated = await prisma.bus.update({
+      where: { id },
+      data: { status: 'REJECTED' },
+    });
+    res.json({ message: 'Bus rejected', bus: updated });
+  } catch (err) {
+    console.error('[PATCH /buses/:id/reject]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// DRIVER APPROVAL MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+
+// GET /api/admin/pending-drivers
+router.get('/pending-drivers', async (req, res) => {
+  try {
+    const drivers = await prisma.driver.findMany({
+      where: { status: 'PENDING' },
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    res.json(drivers);
+  } catch (err) {
+    console.error('[GET /pending-drivers]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/drivers/:id/approve
+router.patch('/drivers/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const driver = await prisma.driver.findUnique({ where: { id } });
+    if (!driver) return res.status(404).json({ error: 'Driver not found' });
+
+    const updated = await prisma.driver.update({
+      where: { id },
+      data: { status: 'APPROVED' },
+    });
+    res.json({ message: 'Driver approved', driver: updated });
+  } catch (err) {
+    console.error('[PATCH /drivers/:id/approve]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/drivers/:id/reject
+router.patch('/drivers/:id/reject', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const driver = await prisma.driver.findUnique({ where: { id } });
+    if (!driver) return res.status(404).json({ error: 'Driver not found' });
+
+    const updated = await prisma.driver.update({
+      where: { id },
+      data: { status: 'REJECTED' },
+    });
+    res.json({ message: 'Driver rejected', driver: updated });
+  } catch (err) {
+    console.error('[PATCH /drivers/:id/reject]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+module.exports = router;

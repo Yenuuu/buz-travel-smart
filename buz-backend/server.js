@@ -17,6 +17,8 @@ const driverRoutes = require('./src/routes/driver');
 const tripsRoutes  = require('./src/routes/trips');   // full trips router (replaces trip.js)
 // Placeholder route files (empty routers for now)
 const userRoutes   = require('./src/routes/user.routes');
+const searchRoutes = require('./src/routes/search');     // passenger bus/stop search
+const historyRoutes = require('./src/routes/history');   // journey history
 
 // ── App & HTTP server ─────────────────────────────────────────────────────────
 const app    = express();
@@ -64,8 +66,10 @@ app.use('/api/auth',   authRoutes);    // auth-rate-limited internally (10/15min
 app.use('/api/admin',  adminRoutes);   // requires ADMIN JWT
 app.use('/api/owner',  ownerRoutes);   // requires BUS_OWNER JWT
 app.use('/api/driver', driverRoutes);  // no auth — uses bus device credentials
-app.use('/api/trips',  tripsRoutes);   // trip sessions + geofencing
-app.use('/api/users',  userRoutes);    // placeholder
+app.use('/api/trips',   tripsRoutes);   // trip sessions + geofencing
+app.use('/api/search',  searchRoutes);  // passenger search: stops, nearest, buses
+app.use('/api/history', historyRoutes); // journey history
+app.use('/api/users',   userRoutes);    // placeholder
 
 // ── Start Server ──────────────────────────────────────────────────────────────
 server.listen(PORT, () => {

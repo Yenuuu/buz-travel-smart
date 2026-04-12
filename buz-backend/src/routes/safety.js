@@ -130,4 +130,38 @@ router.post('/complaint', [
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/safety/complaints-all
+// Returns all complaints for admin viewing (Requires ADMIN role)
+// ─────────────────────────────────────────────────────────────────────────────
+router.get('/complaints-all', async (req, res) => {
+  if (req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Access denied. Admin only.' });
+  }
+
+  try {
+    const complaints = await prisma.complaint.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        boardingSession: {
+          include: {
+            tripSession: {
+              include: {
+                bus: {
+                  include: { route: true }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    res.json(complaints);
+  } catch (err) {
+    console.error('[GET /api/safety/complaints-all]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

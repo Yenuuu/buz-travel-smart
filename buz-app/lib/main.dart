@@ -9,7 +9,9 @@ import 'screens/passenger/home_screen.dart';
 import 'screens/passenger/bus_results_screen.dart';
 import 'screens/passenger/live_tracking_screen.dart';
 import 'screens/passenger/history_screen.dart';
-import 'screens/booking/seat_booking_screen.dart';
+import 'screens/booking/bookings_home_screen.dart';
+import 'screens/booking/seat_selection_screen.dart';
+import 'screens/booking/payment_screen.dart';
 import 'screens/booking/confirmation_screen.dart';
 import 'screens/booking/my_bookings_screen.dart';
 import 'screens/driver/driver_login_screen.dart';
@@ -59,7 +61,9 @@ class BuzApp extends StatelessWidget {
         '/history': (context) => const HistoryScreen(),
         
         // Booking
-        '/seat-booking': (context) => const SeatBookingScreen(),
+        '/bookings-home': (context) => const BookingsHomeScreen(),
+        '/seat-selection': (context) => const SeatSelectionScreen(),
+        '/payment': (context) => const PaymentScreen(),
         '/confirmation': (context) => const ConfirmationScreen(),
         '/my-bookings': (context) => const MyBookingsScreen(),
         

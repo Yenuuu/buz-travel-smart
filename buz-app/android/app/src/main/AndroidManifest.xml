@@ -3,6 +3,9 @@
         android:label="buz_app"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <meta-data
+    android:name="com.google.android.geo.API_KEY"
+    android:value="AIzaSyBaRR6QVgKizglZc3rmEeiTR_QBylk8m3I"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

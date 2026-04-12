@@ -1,11 +1,10 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const argon2 = require('argon2');
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // Middleware for all owner routes
 router.use(verifyToken);

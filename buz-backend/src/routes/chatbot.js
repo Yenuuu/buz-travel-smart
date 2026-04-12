@@ -1,10 +1,9 @@
 const express = require('express');
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const OpenAI = require('openai');
 const { verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });

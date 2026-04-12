@@ -1,10 +1,9 @@
 const express = require('express');
 const { body, param, validationResult } = require('express-validator');
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const { verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // All history routes require authentication
 router.use(verifyToken);

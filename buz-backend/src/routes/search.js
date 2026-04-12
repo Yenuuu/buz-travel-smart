@@ -1,10 +1,9 @@
 const express = require('express');
 const { query, validationResult } = require('express-validator');
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const { haversine } = require('../socket/tracking');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/search/stops

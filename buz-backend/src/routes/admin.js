@@ -1,11 +1,10 @@
 const express = require('express');
 const { body, param, validationResult } = require('express-validator');
 // Generated after `npx prisma migrate dev`; path is relative to src/routes/
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // All admin routes require authentication + ADMIN role
 router.use(verifyToken);

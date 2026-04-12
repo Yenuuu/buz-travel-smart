@@ -10,18 +10,16 @@ require('dotenv').config();
 const { registerTrackingHandlers } = require('./src/socket/tracking');
 
 // ── Route imports ─────────────────────────────────────────────────────────────
-const authRoutes   = require('./src/routes/auth');
-const adminRoutes  = require('./src/routes/admin');
-const ownerRoutes  = require('./src/routes/owner');
-const driverRoutes = require('./src/routes/driver');
-const tripsRoutes  = require('./src/routes/trips');   // full trips router (replaces trip.js)
-// Placeholder route files (empty routers for now)
-const userRoutes   = require('./src/routes/user.routes');
-const searchRoutes = require('./src/routes/search');     // passenger bus/stop search
-const historyRoutes = require('./src/routes/history');   // journey history
-const safetyRoutes = require('./src/routes/safety');     // safety, SOS, complaints
-const bookingsRoutes = require('./src/routes/bookings'); // seat bookings
-const chatbotRoutes = require('./src/routes/chatbot');   // chatbot route
+const authRoutes    = require('./src/routes/auth');
+const adminRoutes   = require('./src/routes/admin');
+const ownerRoutes   = require('./src/routes/owner');
+const driverRoutes  = require('./src/routes/driver');
+const tripRoutes    = require('./src/routes/trips');
+const searchRoutes  = require('./src/routes/search');
+const bookingRoutes = require('./src/routes/bookings');
+const safetyRoutes  = require('./src/routes/safety');
+const chatbotRoutes = require('./src/routes/chatbot');
+const historyRoutes = require('./src/routes/history');
 
 // ── App & HTTP server ─────────────────────────────────────────────────────────
 const app    = express();
@@ -30,8 +28,8 @@ const server = http.createServer(app);
 // ── Socket.io ─────────────────────────────────────────────────────────────────
 const io = new Server(server, {
   cors: {
-    origin: '*', // Restrict in production
-    methods: ['GET', 'POST'],
+    origin: '*',
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   },
 });
 
@@ -46,7 +44,7 @@ const PORT = process.env.PORT || 3000;
 
 // ── Global Middleware ─────────────────────────────────────────────────────────
 app.use(helmet());
-app.use(cors());
+app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PATCH', 'DELETE'] }));
 app.use(express.json());
 
 // ── Global Rate Limiter: 100 req / 15 min per IP ─────────────────────────────
@@ -65,17 +63,28 @@ app.get('/health', (req, res) => {
 });
 
 // ── Route Mountings ───────────────────────────────────────────────────────────
-app.use('/api/auth',   authRoutes);    // auth-rate-limited internally (10/15min)
-app.use('/api/admin',  adminRoutes);   // requires ADMIN JWT
-app.use('/api/owner',  ownerRoutes);   // requires BUS_OWNER JWT
-app.use('/api/driver', driverRoutes);  // no auth — uses bus device credentials
-app.use('/api/trips',   tripsRoutes);   // trip sessions + geofencing
-app.use('/api/search',  searchRoutes);  // passenger search: stops, nearest, buses
-app.use('/api/history', historyRoutes); // journey history
-app.use('/api/safety',  safetyRoutes);  // safety features
-app.use('/api/bookings', bookingsRoutes); // seat bookings
-app.use('/api/chatbot', chatbotRoutes);  // chatbot
-app.use('/api/users',   userRoutes);    // placeholder
+app.use('/api/auth',     authRoutes);
+app.use('/api/admin',    adminRoutes);
+app.use('/api/owner',    ownerRoutes);
+app.use('/api/driver',   driverRoutes);
+app.use('/api/trips',    tripRoutes);
+app.use('/api/search',   searchRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/safety',   safetyRoutes);
+app.use('/api/chatbot',  chatbotRoutes);
+app.use('/api/history',  historyRoutes);
+
+// ── Error Handlers ────────────────────────────────────────────────────────────
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route not found' });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: 'Internal server error' });
+});
 
 // ── Start Server ──────────────────────────────────────────────────────────────
 server.listen(PORT, () => {

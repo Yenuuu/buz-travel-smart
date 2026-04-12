@@ -4,11 +4,10 @@ const argon2 = require('argon2');
 const rateLimit = require('express-rate-limit');
 // After running `npx prisma migrate dev`, the client is generated at:
 //   buz-backend/generated/prisma  (path relative to src/routes/ = ../../generated/prisma)
-const { PrismaClient } = require('../../generated/prisma');
+const prisma = require('../utils/prisma');
 const { generateToken } = require('../utils/jwt');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // ─── Auth-specific rate limiter: 10 req / 15 min per IP ───────────────────────
 const authLimiter = rateLimit({

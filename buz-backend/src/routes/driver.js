@@ -2,10 +2,8 @@ const express = require('express');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const { body, param, validationResult } = require('express-validator');
-const { PrismaClient } = require('../../generated/prisma');
-
+const prisma = require('../utils/prisma');
 const router = express.Router();
-const prisma = new PrismaClient();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 

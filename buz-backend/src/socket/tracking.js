@@ -1,6 +1,4 @@
-const { PrismaClient } = require('../../generated/prisma');
-
-const prisma = new PrismaClient();
+const prisma = require('../utils/prisma');
 
 /**
  * Haversine formula — returns distance in metres between two lat/lng points.

@@ -21,6 +21,7 @@ const searchRoutes = require('./src/routes/search');     // passenger bus/stop s
 const historyRoutes = require('./src/routes/history');   // journey history
 const safetyRoutes = require('./src/routes/safety');     // safety, SOS, complaints
 const bookingsRoutes = require('./src/routes/bookings'); // seat bookings
+const chatbotRoutes = require('./src/routes/chatbot');   // chatbot route
 
 // ── App & HTTP server ─────────────────────────────────────────────────────────
 const app    = express();
@@ -73,6 +74,7 @@ app.use('/api/search',  searchRoutes);  // passenger search: stops, nearest, bus
 app.use('/api/history', historyRoutes); // journey history
 app.use('/api/safety',  safetyRoutes);  // safety features
 app.use('/api/bookings', bookingsRoutes); // seat bookings
+app.use('/api/chatbot', chatbotRoutes);  // chatbot
 app.use('/api/users',   userRoutes);    // placeholder
 
 // ── Start Server ──────────────────────────────────────────────────────────────

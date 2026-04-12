@@ -535,17 +535,17 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
 
       final boardingSessionId = result['boardingSessionId'];
 
-      widget.geofencingService.startOnboardVerification(
-        boardingSessionId: boardingSessionId,
-        onAlightDetected: () {
-          // Show a gentle notification if context still mounted
-          debugPrint('[Geofencing] User appears to have alighted');
-        },
-      );
+      widget.geofencingService.stopMonitoring(); // Stop detecting buses since we boarded
 
       if (mounted) {
         Navigator.pop(context); // close sheet
-        Navigator.pushNamed(context, '/safety-dashboard');
+        Navigator.pushNamed(context, '/safety-dashboard', arguments: {
+          'boardingSessionId': boardingSessionId,
+          'tripSessionId': _selectedBus!['tripSessionId'],
+          'busPlate': _selectedBus!['busPlate'],
+          'routeName': _selectedBus!['routeName'],
+          'toStopId': _selectedToStopId,
+        });
       }
     } catch (e) {
       if (mounted) {

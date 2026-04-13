@@ -28,6 +28,11 @@ class ApiService {
   }
 
   dynamic _processResponse(http.Response response) {
+    debugPrint('API Response [${response.request?.url.path}]: ${response.statusCode}');
+    if (response.body.isNotEmpty) {
+      debugPrint('Body: ${response.body}');
+    }
+
     if (response.statusCode == 401) {
       _handleUnauthorized();
       throw Exception('Unauthorized');
@@ -56,15 +61,25 @@ class ApiService {
   Future<dynamic> get(String endpoint) async {
     final headers = await _getHeaders();
     try {
+      debugPrint('API GET: $endpoint');
       final response = await http.get(Uri.parse('$BASE_URL$endpoint'), headers: headers);
       return _processResponse(response);
     } catch (e) {
+      debugPrint('API GET Error: $e');
       rethrow;
     }
   }
 
-  Future<dynamic> post(String endpoint, Map<String, dynamic> body) async {
-    final headers = await _getHeaders();
+  Future<dynamic> post(String endpoint, Map<String, dynamic> body, {bool ignoreToken = false}) async {
+    Map<String, String> headers;
+    if (ignoreToken) {
+       headers = {'Content-Type': 'application/json'};
+       debugPrint('API POST (Tokens Ignored): $endpoint');
+    } else {
+       headers = await _getHeaders();
+       debugPrint('API POST: $endpoint');
+    }
+    
     try {
       final response = await http.post(
         Uri.parse('$BASE_URL$endpoint'),
@@ -73,6 +88,7 @@ class ApiService {
       );
       return _processResponse(response);
     } catch (e) {
+      debugPrint('API POST Error: $e');
       rethrow;
     }
   }

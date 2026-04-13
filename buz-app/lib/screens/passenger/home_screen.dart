@@ -172,12 +172,24 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${_greeting()}, $_userName 👋',
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    )),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${_greeting()}, $_userName 👋',
+                        style: GoogleFonts.poppins(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        )),
+                      IconButton(
+                        icon: const Icon(Icons.logout, color: Colors.white, size: 24),
+                        onPressed: () async {
+                          await _auth.logout();
+                          if (mounted) Navigator.pushReplacementNamed(context, '/login');
+                        },
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text('Where are you going today?',
                     style: GoogleFonts.inter(
@@ -384,30 +396,75 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       );
     }
 
-    final stops = _allStops.where((s) => s['id'] != excludeId).toList();
+    final stops = _allStops.where((s) => s['id'] != excludeId).cast<Map<String, dynamic>>().toList();
+    final Map<String, dynamic>? initialStop = stops.where((s) => s['id'] == value).firstOrNull;
 
     return Container(
-      decoration: BoxDecoration(
-        color: surfaceBlue,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          hint: Text(hint, style: GoogleFonts.inter(color: textMuted, fontSize: 14)),
-          value: value != null && stops.any((s) => s['id'] == value) ? value : null,
-          style: GoogleFonts.inter(color: textDark, fontSize: 14),
-          icon: const Icon(Icons.keyboard_arrow_down, color: primaryBlue),
-          onChanged: onChanged,
-          items: stops.map<DropdownMenuItem<String>>((stop) {
-            return DropdownMenuItem<String>(
-              value: stop['id'] as String,
-              child: Text(stop['name'] as String),
-            );
-          }).toList(),
-        ),
+      key: ValueKey(value ?? 'empty'),
+      child: Autocomplete<Map<String, dynamic>>(
+        initialValue: TextEditingValue(text: initialStop?['name'] ?? ''),
+        displayStringForOption: (option) => option['name'] as String,
+        optionsBuilder: (TextEditingValue textEditingValue) {
+          if (textEditingValue.text.isEmpty) {
+            return stops;
+          }
+          return stops.where((stop) {
+            return stop['name'].toString().toLowerCase().contains(textEditingValue.text.toLowerCase());
+          });
+        },
+        onSelected: (Map<String, dynamic> selection) {
+          onChanged(selection['id'] as String);
+        },
+        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+          return TextField(
+            controller: controller,
+            focusNode: focusNode,
+            style: GoogleFonts.inter(color: textDark, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: GoogleFonts.inter(color: textMuted, fontSize: 14),
+              filled: true,
+              fillColor: surfaceBlue,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: primaryBlue),
+              ),
+            ),
+          );
+        },
+        optionsViewBuilder: (context, onSelected, options) {
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4.0,
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 200.0,
+                width: MediaQuery.of(context).size.width - 40,
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: options.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final option = options.elementAt(index);
+                    return ListTile(
+                      title: Text(option['name'], style: GoogleFonts.inter(fontSize: 14)),
+                      onTap: () => onSelected(option),
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -27,10 +27,14 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await _apiService.post('/api/driver/bus-login', {
-        'busId': _busIdController.text.trim(),
-        'password': _passwordController.text,
-      });
+      final response = await _apiService.post(
+        '/api/driver/bus-login',
+        {
+          'busId': _busIdController.text.trim(),
+          'password': _passwordController.text,
+        },
+        ignoreToken: true,
+      );
 
       if (!mounted) return;
 
@@ -97,8 +101,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
               TextField(
                 controller: _busIdController,
                 decoration: InputDecoration(
-                  labelText: 'Bus ID (UUID)',
-                  prefixIcon: const Icon(Icons.qr_code),
+                  labelText: 'Bus Plate Number (e.g., NB-1234)',
+                  prefixIcon: const Icon(Icons.directions_bus_filled_outlined),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

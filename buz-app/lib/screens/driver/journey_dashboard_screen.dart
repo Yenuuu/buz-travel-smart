@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../constants.dart';
 
 class JourneyDashboardScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class JourneyDashboardScreen extends StatefulWidget {
 
 class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   final ApiService _apiService = ApiService();
+  final AuthService _auth = AuthService();
   
   Map<String, dynamic>? _busInfo;
   String? _driverId;
@@ -174,6 +176,30 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         backgroundColor: primaryBlue,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.white),
+            onPressed: () async {
+              if (_isActive) {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text("Active Journey"),
+                    content: const Text("You are currently in an active journey. Logging out will stop tracking. Continue?"),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Logout", style: TextStyle(color: sosRed))),
+                    ],
+                  ),
+                );
+                if (confirm != true) return;
+                await _endJourney();
+              }
+              await _auth.logout();
+              if (mounted) Navigator.pushReplacementNamed(context, '/login');
+            },
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),

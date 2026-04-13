@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -11,6 +12,7 @@ class OwnerHomeScreen extends StatefulWidget {
 
 class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   final ApiService _apiService = ApiService();
+  final AuthService _auth = AuthService();
   List _buses = [];
   List _drivers = [];
   bool _isLoading = true;
@@ -56,6 +58,15 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         title: const Text("My Dashboard", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         backgroundColor: primaryBlue,
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.white),
+            onPressed: () async {
+               await _auth.logout();
+               if (mounted) Navigator.pushReplacementNamed(context, '/login');
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

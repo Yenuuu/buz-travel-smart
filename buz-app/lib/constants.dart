@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const String BASE_URL = "http://192.168.1.104:3000";
+const String BASE_URL = "http://10.0.2.2:3000";
 
 const Color primaryBlue = Color(0xFF2563EB);
 const Color bgWhite = Color(0xFFFFFFFF);

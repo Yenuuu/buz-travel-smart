@@ -175,12 +175,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${_greeting()}, $_userName 👋',
-                        style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        )),
+                      Expanded(
+                        child: Text('${_greeting()}, $_userName 👋',
+                          style: GoogleFonts.poppins(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.logout, color: Colors.white, size: 24),
                         onPressed: () async {
@@ -400,7 +405,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final Map<String, dynamic>? initialStop = stops.where((s) => s['id'] == value).firstOrNull;
 
     return Container(
-      key: ValueKey(value ?? 'empty'),
+      key: ValueKey('dropdown_${hint}_$value'),
       child: Autocomplete<Map<String, dynamic>>(
         initialValue: TextEditingValue(text: initialStop?['name'] ?? ''),
         displayStringForOption: (option) => option['name'] as String,

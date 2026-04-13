@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import '../../constants.dart';
+import '../../services/api_service.dart';
+
+class MyBookingsScreen extends StatefulWidget {
+  const MyBookingsScreen({super.key});
+
+  @override
+  State<MyBookingsScreen> createState() => _MyBookingsScreenState();
+}
+
+class _MyBookingsScreenState extends State<MyBookingsScreen> {
+  final ApiService _api = ApiService();
+
+  List<dynamic> _upcoming = [];
+  List<dynamic> _past = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchBookings();
+  }
+
+  Future<void> _fetchBookings() async {
+    setState(() { _isLoading = true; _error = null; });
+    try {
+      final results = await _api.get('/api/bookings/my-bookings');
+      if (mounted) {
+        final now = DateTime.now();
+        final startOfToday = DateTime(now.year, now.month, now.day);
+        
+        final List<dynamic> bookings = results is List ? results : [];
+        final upcoming = [];
+        final past = [];
+        
+        for (var b in bookings) {
+          final tDate = DateTime.tryParse(b['travelDate'] ?? '');
+          if (tDate != null && !tDate.isBefore(startOfToday)) {
+            upcoming.add(b);
+          } else {
+            past.add(b);
+          }
+        }
+        
+        setState(() {
+          _upcoming = upcoming;
+          _past = past;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: surfaceBlue,
+        appBar: AppBar(
+          title: Text('My Bookings', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.w600)),
+          backgroundColor: bgWhite,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: textDark),
+          centerTitle: true,
+          bottom: TabBar(
+            labelColor: primaryBlue,
+            unselectedLabelColor: textMuted,
+            indicatorColor: primaryBlue,
+            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            tabs: const [
+              Tab(text: 'Upcoming'),
+              Tab(text: 'Past'),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: textMuted),
+              onPressed: _fetchBookings,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator(color: primaryBlue))
+            : _error != null
+                ? Center(child: Text(_error!, style: GoogleFonts.inter(color: sosRed)))
+                : TabBarView(
+                    children: [
+                      _buildList(_upcoming, isUpcoming: true),
+                      _buildList(_past, isUpcoming: false),
+                    ],
+                  ),
+      ),
+    );
+  }
+
+  Widget _buildList(List<dynamic> list, {required bool isUpcoming}) {
+    if (list.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.receipt_long_outlined, size: 64, color: textMuted.withOpacity(0.5)),
+            const SizedBox(height: 16),
+            Text(isUpcoming ? 'No upcoming bookings' : 'No past bookings found',
+              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: textDark)),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchBookings,
+      color: primaryBlue,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: list.length,
+        itemBuilder: (context, i) => _buildBookingCard(list[i], isUpcoming),
+      ),
+    );
+  }
+
+  Widget _buildBookingCard(dynamic booking, bool isUpcoming) {
+    final tDate = DateTime.tryParse(booking['travelDate'] ?? '');
+    final dateStr = tDate != null ? DateFormat('EEE, d MMM yyyy').format(tDate) : 'Unknown Date';
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isUpcoming ? bgWhite : surfaceBlue,
+        borderRadius: BorderRadius.circular(16),
+        border: isUpcoming ? Border.all(color: Colors.transparent) : Border.all(color: Colors.grey.shade300),
+        boxShadow: isUpcoming ? [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))] : [],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(booking['bus']?['plateNumber'] ?? 'Unknown Bus', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 15, color: isUpcoming ? textDark : textMuted)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isUpcoming ? successGreen.withOpacity(0.1) : Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(isUpcoming ? 'CONFIRMED' : 'COMPLETED',
+                  style: GoogleFonts.inter(color: isUpcoming ? successGreen : textMuted, fontWeight: FontWeight.bold, fontSize: 11)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('Route: ${booking['bus']?['route']?['name'] ?? ''}', style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+          
+          const Divider(height: 24),
+          
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Date', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    const SizedBox(height: 2),
+                    Text(dateStr, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isUpcoming ? textDark : textMuted)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Time', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    const SizedBox(height: 2),
+                    Text(booking['timeSlot'] ?? '', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isUpcoming ? textDark : textMuted)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Seat', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    const SizedBox(height: 2),
+                    Text(booking['seatNumber'] ?? '', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: primaryBlue)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: Text(booking['fromStop']['name'], style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: isUpcoming ? textDark : textMuted))),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8.0),
+                child: Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.grey),
+              ),
+              Expanded(child: Text(booking['toStop']['name'], style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: isUpcoming ? textDark : textMuted), textAlign: TextAlign.right)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

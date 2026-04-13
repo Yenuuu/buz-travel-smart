@@ -6,58 +6,87 @@ const rateLimit = require('express-rate-limit');
 const { Server } = require('socket.io');
 require('dotenv').config();
 
-// Placeholder route imports
-const authRoutes = require('./src/routes/auth.routes');
-const userRoutes = require('./src/routes/user.routes');
-const tripRoutes = require('./src/routes/trip.routes');
+// ── Socket handlers ───────────────────────────────────────────────────────────
+const { registerTrackingHandlers } = require('./src/socket/tracking');
 
-const app = express();
+// ── Route imports ─────────────────────────────────────────────────────────────
+const authRoutes    = require('./src/routes/auth');
+const adminRoutes   = require('./src/routes/admin');
+const ownerRoutes   = require('./src/routes/owner');
+const driverRoutes  = require('./src/routes/driver');
+const tripRoutes    = require('./src/routes/trips');
+const searchRoutes  = require('./src/routes/search');
+const bookingRoutes = require('./src/routes/bookings');
+const safetyRoutes  = require('./src/routes/safety');
+const chatbotRoutes = require('./src/routes/chatbot');
+const historyRoutes = require('./src/routes/history');
+
+// ── App & HTTP server ─────────────────────────────────────────────────────────
+const app    = express();
 const server = http.createServer(app);
+
+// ── Socket.io ─────────────────────────────────────────────────────────────────
 const io = new Server(server, {
   cors: {
-    origin: "*", // Adjust for production
-    methods: ["GET", "POST"]
-  }
+    origin: '*',
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  },
 });
 
+// Make io accessible in route handlers via req.app.get('io')
+app.set('io', io);
+
+// Attach all real-time tracking handlers (join-trip, location, end, disconnect)
+registerTrackingHandlers(io);
+
+// ── Config ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 
-// Global Middleware
+// ── Global Middleware ─────────────────────────────────────────────────────────
 app.use(helmet());
-app.use(cors());
+app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PATCH', 'DELETE'] }));
 app.use(express.json());
 
-// Rate Limiting: 100 requests per 15 minutes per IP
-const limiter = rateLimit({
+// ── Global Rate Limiter: 100 req / 15 min per IP ─────────────────────────────
+const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { status: 429, message: "Too many requests, please try again later." }
+  message: { error: 'Too many requests, please try again later.' },
 });
-app.use(limiter);
+app.use(globalLimiter);
 
-// Health Check
+// ── Health Check ──────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
-  res.status(200).json({
-    status: "ok",
-    time: new Date().toISOString()
-  });
+  res.status(200).json({ status: 'ok', time: new Date().toISOString() });
 });
 
-// Socket.io Connection
-io.on('connection', (socket) => {
-  console.log('Client connected:', socket.id);
-  socket.on('disconnect', () => {
-    console.log('Client disconnected:', socket.id);
-  });
+// ── Route Mountings ───────────────────────────────────────────────────────────
+app.use('/api/auth',     authRoutes);
+app.use('/api/admin',    adminRoutes);
+app.use('/api/owner',    ownerRoutes);
+app.use('/api/driver',   driverRoutes);
+app.use('/api/trips',    tripRoutes);
+app.use('/api/search',   searchRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/safety',   safetyRoutes);
+app.use('/api/chatbot',  chatbotRoutes);
+app.use('/api/history',  historyRoutes);
+
+// ── Error Handlers ────────────────────────────────────────────────────────────
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route not found' });
 });
 
-// Route Mountings
-app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/trips', tripRoutes);
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: 'Internal server error' });
+});
 
+// ── Start Server ──────────────────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+  console.log(`🚌 BuZ server running on port ${PORT}`);
 });

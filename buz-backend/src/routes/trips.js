@@ -1,0 +1,272 @@
+const express = require('express');
+const { body, validationResult } = require('express-validator');
+const prisma = require('../utils/prisma');
+const { haversine } = require('../socket/tracking');
+
+const router = express.Router();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/start
+// Accepts: { busId, driverId }
+// Creates a new active TripSession
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/start', [
+  body('busId').notEmpty().withMessage('busId is required'),
+  body('driverId').notEmpty().withMessage('driverId is required'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { busId, driverId } = req.body;
+
+  try {
+    const tripSession = await prisma.tripSession.create({
+      data: { busId, driverId, isActive: true, startedAt: new Date() },
+    });
+    res.json({ tripSessionId: tripSession.id });
+  } catch (err) {
+    console.error('[POST /api/trips/start]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/end
+// Accepts: { tripSessionId }
+// Marks session inactive, broadcasts journey_ended via socket
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/end', [
+  body('tripSessionId').notEmpty().withMessage('tripSessionId is required'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { tripSessionId } = req.body;
+
+  try {
+    await prisma.tripSession.update({
+      where: { id: tripSessionId },
+      data: { isActive: false, endedAt: new Date() },
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`trip-${tripSessionId}`).emit('journey_ended', {
+        type: 'journey_ended',
+        tripSessionId,
+      });
+    }
+
+    res.json({ ended: true });
+  } catch (err) {
+    console.error('[POST /api/trips/end]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/trips/active
+// Returns all currently active trip sessions with full bus/driver/route info
+// ─────────────────────────────────────────────────────────────────────────────
+router.get('/active', async (req, res) => {
+  try {
+    const sessions = await prisma.tripSession.findMany({
+      where: { isActive: true },
+      include: {
+        bus: {
+          include: {
+            route: { select: { routeNumber: true, name: true } },
+          },
+        },
+        driver: { select: { id: true, name: true } },
+      },
+    });
+
+    const result = sessions.map((s) => ({
+      tripSessionId: s.id,
+      busId: s.busId,
+      plateNumber: s.bus.plateNumber,
+      routeNumber: s.bus.route.routeNumber,
+      routeName: s.bus.route.name,
+      currentLatitude: s.currentLatitude,
+      currentLongitude: s.currentLongitude,
+      currentSpeedKmh: s.currentSpeedKmh,
+      driverId: s.driverId,
+      driverName: s.driver.name,
+      startedAt: s.startedAt,
+    }));
+
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/trips/active]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/geofence-check
+// Accepts: { userId, userLatitude, userLongitude }
+// Finds all active buses within 150m of the user
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/geofence-check', [
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('userLatitude').isFloat().withMessage('userLatitude must be a float'),
+  body('userLongitude').isFloat().withMessage('userLongitude must be a float'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { userLatitude, userLongitude } = req.body;
+  const GEOFENCE_RADIUS_M = 150;
+
+  try {
+    const activeSessions = await prisma.tripSession.findMany({
+      where: { isActive: true },
+      include: {
+        bus: {
+          include: {
+            route: { select: { routeNumber: true, name: true } },
+          },
+        },
+      },
+    });
+
+    const nearbyBuses = [];
+
+    for (const session of activeSessions) {
+      if (session.currentLatitude == null || session.currentLongitude == null) continue;
+
+      const distanceMetres = haversine(
+        userLatitude,
+        userLongitude,
+        session.currentLatitude,
+        session.currentLongitude
+      );
+
+      if (distanceMetres < GEOFENCE_RADIUS_M) {
+        nearbyBuses.push({
+          tripSessionId: session.id,
+          busPlate: session.bus.plateNumber,
+          routeNumber: session.bus.route.routeNumber,
+          routeName: session.bus.route.name,
+          distanceMetres: Math.round(distanceMetres),
+        });
+      }
+    }
+
+    // Sort by proximity (closest first)
+    nearbyBuses.sort((a, b) => a.distanceMetres - b.distanceMetres);
+
+    res.json(nearbyBuses);
+  } catch (err) {
+    console.error('[POST /api/trips/geofence-check]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/confirm-boarding
+// Accepts: { userId, tripSessionId, fromStopId, toStopId }
+// Creates a BoardingSession confirming the passenger is on the bus
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/confirm-boarding', [
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('tripSessionId').notEmpty().withMessage('tripSessionId is required'),
+  body('fromStopId').notEmpty().withMessage('fromStopId is required'),
+  body('toStopId').notEmpty().withMessage('toStopId is required'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { userId, tripSessionId, fromStopId, toStopId } = req.body;
+
+  try {
+    // Confirm the trip is still active before creating session
+    const tripSession = await prisma.tripSession.findFirst({
+      where: { id: tripSessionId, isActive: true },
+    });
+
+    if (!tripSession) {
+      return res.status(400).json({ error: 'Trip session is not active or does not exist' });
+    }
+
+    const now = new Date();
+    const boardingSession = await prisma.boardingSession.create({
+      data: {
+        userId,
+        tripSessionId,
+        fromStopId,
+        toStopId,
+        geofenceTriggeredAt: now,
+        boardingConfirmedAt: now,
+        isActive: true,
+      },
+    });
+
+    res.status(201).json({ boardingSessionId: boardingSession.id });
+  } catch (err) {
+    console.error('[POST /api/trips/confirm-boarding]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/verify-still-onboard
+// Accepts: { boardingSessionId, userLatitude, userLongitude }
+// Haversine check: if user > 500m from bus current location → off board
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/verify-still-onboard', [
+  body('boardingSessionId').notEmpty().withMessage('boardingSessionId is required'),
+  body('userLatitude').isFloat().withMessage('userLatitude must be a float'),
+  body('userLongitude').isFloat().withMessage('userLongitude must be a float'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { boardingSessionId, userLatitude, userLongitude } = req.body;
+  const OFF_BOARD_THRESHOLD_M = 500;
+
+  try {
+    const boarding = await prisma.boardingSession.findUnique({
+      where: { id: boardingSessionId },
+      include: {
+        tripSession: true,
+      },
+    });
+
+    if (!boarding) {
+      return res.status(404).json({ error: 'Boarding session not found' });
+    }
+
+    const trip = boarding.tripSession;
+
+    if (trip.currentLatitude == null || trip.currentLongitude == null) {
+      // Bus has no location data yet — assume still on board
+      return res.json({ onBoard: true });
+    }
+
+    const distanceMetres = haversine(
+      userLatitude,
+      userLongitude,
+      trip.currentLatitude,
+      trip.currentLongitude
+    );
+
+    if (distanceMetres > OFF_BOARD_THRESHOLD_M) {
+      return res.json({ onBoard: false, distanceMetres: Math.round(distanceMetres) });
+    }
+
+    // Still on board — update lastVerifiedAt
+    await prisma.boardingSession.update({
+      where: { id: boardingSessionId },
+      data: { lastVerifiedAt: new Date() },
+    });
+
+    return res.json({ onBoard: true, distanceMetres: Math.round(distanceMetres) });
+  } catch (err) {
+    console.error('[POST /api/trips/verify-still-onboard]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+module.exports = router;

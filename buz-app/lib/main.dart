@@ -9,6 +9,11 @@ import 'screens/passenger/home_screen.dart';
 import 'screens/passenger/bus_results_screen.dart';
 import 'screens/passenger/live_tracking_screen.dart';
 import 'screens/passenger/history_screen.dart';
+import 'screens/passenger/profile_screen.dart';
+import 'screens/passenger/edit_profile_screen.dart';
+import 'screens/passenger/payment_methods_screen.dart';
+import 'screens/passenger/settings_screen.dart';
+import 'screens/passenger/support_screen.dart';
 import 'screens/booking/bookings_home_screen.dart';
 import 'screens/booking/seat_selection_screen.dart';
 import 'screens/booking/payment_screen.dart';
@@ -140,6 +145,11 @@ class BuzApp extends StatelessWidget {
         '/bus-results': (context) => const BusResultsScreen(),
         '/live-tracking': (context) => const LiveTrackingScreen(),
         '/history': (context) => const HistoryScreen(),
+        '/profile': (context) => const ProfileScreen(),
+        '/edit-profile': (context) => const EditProfileScreen(),
+        '/payment-methods': (context) => const PaymentMethodsScreen(),
+        '/settings': (context) => const SettingsScreen(),
+        '/support': (context) => const SupportScreen(),
         
         // Booking
         '/bookings-home': (context) => const BookingsHomeScreen(),

@@ -318,27 +318,30 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           ),
 
           // Avatar
-          Container(
-            width: 40,
-            height: 40,
-              decoration: BoxDecoration(
-                gradient: primaryGradient,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryBlue.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, '/profile'),
+            child: Container(
+              width: 40,
+              height: 40,
+                decoration: BoxDecoration(
+                  gradient: primaryGradient,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryBlue.withOpacity(0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+              child: Center(
+                child: Text(
+                  _userInitial,
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
-                ],
-              ),
-            child: Center(
-              child: Text(
-                _userInitial,
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
                 ),
               ),
             ),
@@ -955,10 +958,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               Navigator.pushNamed(context, '/my-bookings');
               break;
             case 3:
-              // Profile tab — placeholder
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Profile coming soon')),
-              );
+              Navigator.pushNamed(context, '/profile');
               break;
           }
         },

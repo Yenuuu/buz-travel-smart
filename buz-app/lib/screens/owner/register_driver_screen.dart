@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
@@ -71,14 +72,41 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Register Driver")),
+      backgroundColor: bgSurface,
+      appBar: AppBar(
+        title: Text("Register Driver", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+        backgroundColor: bgWhite,
+        foregroundColor: textDark,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            TextField(controller: _nameController, decoration: const InputDecoration(labelText: "Driver Name")),
+            TextField(
+              controller: _nameController,
+              style: GoogleFonts.inter(color: textDark),
+              decoration: InputDecoration(
+                labelText: "Driver Name",
+                filled: true,
+                fillColor: bgWhite,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              ),
+            ),
             const SizedBox(height: 16),
-            TextField(controller: _nicController, decoration: const InputDecoration(labelText: "NIC Number")),
+            TextField(
+              controller: _nicController,
+              style: GoogleFonts.inter(color: textDark),
+              decoration: InputDecoration(
+                labelText: "NIC Number",
+                filled: true,
+                fillColor: bgWhite,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              ),
+            ),
             const SizedBox(height: 24),
             
             _buildUploadSection("NIC Photo", _nicFile, () => _pickImage(true)),
@@ -91,24 +119,40 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
               obscureText: true,
               keyboardType: TextInputType.number,
               maxLength: 4,
-              decoration: const InputDecoration(
+              style: GoogleFonts.inter(color: textDark, letterSpacing: 8, fontWeight: FontWeight.bold),
+              decoration: InputDecoration(
                 labelText: "Driver's device PIN",
                 hintText: "4-digit numeric PIN",
+                hintStyle: GoogleFonts.inter(letterSpacing: 0, fontWeight: FontWeight.normal, color: textMuted),
                 counterText: "",
+                filled: true,
+                fillColor: bgWhite,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               ),
             ),
             const SizedBox(height: 40),
-            SizedBox(
+            Container(
               width: double.infinity,
-              height: 52,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: primaryGradient,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(color: primaryBlue.withOpacity(0.25), blurRadius: 15, offset: const Offset(0, 8)),
+                ],
+              ),
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
                 onPressed: _isLoading ? null : _submit,
-                child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text("Register Driver"),
+                child: _isLoading 
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) 
+                  : Text("Register Driver", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700)),
               ),
             ),
           ],
@@ -124,12 +168,18 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
+              Text(label, style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textDark)),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: onTap,
-                icon: const Icon(Icons.upload_file),
-                label: Text(file == null ? "Upload Photo" : "Change Photo"),
+                icon: const Icon(Icons.cloud_upload_outlined, size: 20),
+                label: Text(file == null ? "Upload Photo" : "Change Photo", style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: primaryBlue,
+                  side: BorderSide(color: primaryBlue.withOpacity(0.5)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
               ),
             ],
           ),
@@ -137,8 +187,8 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
         if (file != null) ...[
           const SizedBox(width: 16),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.file(file, width: 80, height: 60, fit: BoxFit.cover),
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(file, width: 80, height: 80, fit: BoxFit.cover),
           ),
         ]
       ],
@@ -147,21 +197,44 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
 
   Widget _buildSuccessView() {
     return Scaffold(
+      backgroundColor: bgWhite,
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(32.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.verified_user, color: successGreen, size: 80),
-              const SizedBox(height: 24),
-              const Text("Submitted for Admin Approval", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(color: successGreen.withOpacity(0.1), shape: BoxShape.circle),
+                child: const Icon(Icons.verified_user_rounded, color: successGreen, size: 80),
+              ),
+              const SizedBox(height: 32),
+              Text("Submitted for Approval", 
+                style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.w800, color: textDark), 
+                textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              const Text("The registration details for the driver have been sent. You will be notified once they are approved.", textAlign: TextAlign.center),
-              const SizedBox(height: 40),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Back to Dashboard", style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold)),
+              Text("The registration details for the driver have been sent successfully. You will be notified once they are approved.", 
+                style: GoogleFonts.inter(color: textMuted, height: 1.5),
+                textAlign: TextAlign.center),
+              const SizedBox(height: 48),
+              Container(
+                width: double.infinity,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: primaryGradient,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: Text("Back to Dashboard", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
               )
             ],
           ),

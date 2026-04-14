@@ -68,30 +68,69 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: surfaceBlue,
+        backgroundColor: bgSurface,
         appBar: AppBar(
-          title: Text('My Bookings', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.w600)),
           backgroundColor: bgWhite,
           elevation: 0,
-          iconTheme: const IconThemeData(color: textDark),
+          scrolledUnderElevation: 0,
           centerTitle: true,
+          leading: Navigator.canPop(context)
+              ? GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    margin: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: surfaceBlue,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded,
+                        color: textDark, size: 18),
+                  ),
+                )
+              : null,
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('assets/images/buz_logo.png', width: 28, height: 28),
+              const SizedBox(width: 8),
+              Text('My Bookings',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w700,
+                    color: textDark,
+                    fontSize: 17,
+                  )),
+            ],
+          ),
+          actions: [
+            GestureDetector(
+              onTap: _fetchBookings,
+              child: Container(
+                margin: const EdgeInsets.only(right: 12),
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: surfaceBlue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.refresh_rounded,
+                    color: primaryBlue, size: 20),
+              ),
+            ),
+          ],
           bottom: TabBar(
             labelColor: primaryBlue,
             unselectedLabelColor: textMuted,
             indicatorColor: primaryBlue,
+            indicatorWeight: 2.5,
             labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
             tabs: const [
               Tab(text: 'Upcoming'),
               Tab(text: 'Past'),
             ],
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.refresh, color: textMuted),
-              onPressed: _fetchBookings,
-            ),
-          ],
         ),
+
         body: _isLoading
             ? const Center(child: CircularProgressIndicator(color: primaryBlue))
             : _error != null
@@ -137,13 +176,17 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final dateStr = tDate != null ? DateFormat('EEE, d MMM yyyy').format(tDate) : 'Unknown Date';
     
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: isUpcoming ? bgWhite : surfaceBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: isUpcoming ? Border.all(color: Colors.transparent) : Border.all(color: Colors.grey.shade300),
-        boxShadow: isUpcoming ? [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))] : [],
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: primaryBlue.withOpacity(0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -65,42 +65,16 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: primaryBlue,
+      backgroundColor: bgSurface,
       body: Stack(
         children: [
-          // ── Blue gradient background ──────────────────────────────────
+          // ── Premium light gradient background ──────────────────────────
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF1D4ED8), primaryBlue, Color(0xFF3B82F6)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-
-          // ── Soft circles for depth ────────────────────────────────────
-          Positioned(
-            top: -80,
-            right: -80,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.06),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -100,
-            left: -60,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.05),
+                colors: [Color(0xFFFFFFFF), surfaceBlue],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
             ),
           ),
@@ -114,32 +88,74 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Logo — location pin with bus
-                    _BuZPinLogo(size: 110),
-                    const SizedBox(height: 28),
-                    Text(
-                      'BuZ',
-                      style: GoogleFonts.poppins(
-                        fontSize: 52,
-                        fontWeight: FontWeight.w800,
+                    // Premium Logo Card
+                    Container(
+                      padding: const EdgeInsets.all(28),
+                      decoration: BoxDecoration(
                         color: Colors.white,
-                        letterSpacing: 1.5,
-                        height: 1,
+                        borderRadius: BorderRadius.circular(40),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 30,
+                            offset: const Offset(0, 12),
+                          ),
+                        ],
+                      ),
+                      child: Image.asset(
+                        'assets/images/buz_logo.png',
+                        width: 100,
+                        height: 100,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 48),
+                    
+                    // Gradient "BuZ" text
+                    ShaderMask(
+                      shaderCallback: (bounds) => primaryGradient.createShader(bounds),
+                      child: Text(
+                        'BuZ',
+                        style: GoogleFonts.poppins(
+                          fontSize: 64,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white, // Required for ShaderMask
+                          letterSpacing: -1,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Text(
                       'SMART BUS TRACKING SYSTEM',
                       style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white.withOpacity(0.75),
-                        letterSpacing: 3.5,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textDark.withOpacity(0.6),
+                        letterSpacing: 2.0,
                       ),
                     ),
-                    const SizedBox(height: 56),
-                    _LoadingDots(),
                   ],
+                ),
+              ),
+            ),
+          ),
+
+          // ── Bottom loading label ──────────────────────────────────────
+          Positioned(
+            bottom: 60,
+            left: 0,
+            right: 0,
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: Center(
+                child: Text(
+                  'INITIALIZING REAL-TIME DATA',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: primaryBlue.withOpacity(0.5),
+                    letterSpacing: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -150,88 +166,6 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// BuZ Location-Pin Logo widget
-// ─────────────────────────────────────────────────────────────────────────────
-class _BuZPinLogo extends StatelessWidget {
-  final double size;
-  const _BuZPinLogo({required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size * 1.2,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          // Pin shape
-          CustomPaint(
-            size: Size(size, size * 1.2),
-            painter: _PinPainter(),
-          ),
-          // White circle with bus icon
-          Positioned(
-            top: size * 0.08,
-            child: Container(
-              width: size * 0.72,
-              height: size * 0.72,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.directions_bus_filled_rounded,
-                size: size * 0.42,
-                color: primaryBlue,
-              ),
-            ),
-          ),
-          // Wifi signal above pin
-          Positioned(
-            top: 0,
-            child: Icon(
-              Icons.wifi_rounded,
-              color: Colors.white.withOpacity(0.85),
-              size: size * 0.26,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PinPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.9)
-      ..style = PaintingStyle.fill;
-
-    final double r = size.width / 2;
-    final double cy = r * 1.05; // center y of the circle part
-
-    final path = Path();
-    // Circle top of pin
-    path.addArc(Rect.fromCircle(center: Offset(r, cy), radius: r), 0, 2 * 3.14159);
-    canvas.drawPath(path, paint);
-
-    // Triangle tail
-    final tailPaint = Paint()
-      ..color = Colors.white.withOpacity(0.9)
-      ..style = PaintingStyle.fill;
-    final tail = Path()
-      ..moveTo(r - r * 0.35, cy + r * 0.55)
-      ..lineTo(r + r * 0.35, cy + r * 0.55)
-      ..lineTo(r, size.height)
-      ..close();
-    canvas.drawPath(tail, tailPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Animated loading dots

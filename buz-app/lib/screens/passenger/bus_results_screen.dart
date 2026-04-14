@@ -168,11 +168,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         padding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1D4ED8), primaryBlue],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          gradient: primaryGradient,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
@@ -361,11 +357,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF1D4ED8), primaryBlue],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    gradient: primaryGradient,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(bus['routeNumber']?.toString() ?? '—',
@@ -507,7 +499,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
               children: [
                 // TRACK
                 Expanded(
-                  child: ElevatedButton.icon(
+                  child: ElevatedButton(
                     onPressed: hasActiveTrip
                         ? () {
                             Navigator.pushNamed(
@@ -544,24 +536,36 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                           }
                         : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      disabledBackgroundColor: Colors.grey.shade200,
+                      padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                      padding:
-                          const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    icon: Icon(Icons.near_me_rounded,
-                        size: 16,
-                        color: hasActiveTrip ? Colors.white : textMuted),
-                    label: Text('TRACK',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color:
-                              hasActiveTrip ? Colors.white : textMuted,
-                        )),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        gradient: hasActiveTrip ? primaryGradient : null,
+                        color: hasActiveTrip ? null : Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.near_me_rounded,
+                                size: 16,
+                                color: hasActiveTrip ? Colors.white : textMuted),
+                            const SizedBox(width: 8),
+                            Text('TRACK',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: hasActiveTrip ? Colors.white : textMuted,
+                                )),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),

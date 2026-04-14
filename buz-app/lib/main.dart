@@ -29,7 +29,88 @@ import 'screens/safety/safety_dashboard_screen.dart';
 import 'screens/safety/post_journey_rating_screen.dart';
 import 'screens/chatbot/chatbot_screen.dart';
 
-void main() {
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'services/background_tracking_service.dart';
+import 'services/notification_service.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Set up Global Error Handling
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint("Global Flutter Error: ${details.exception}");
+  };
+
+  // ── Error Boundary Implementation ──────────────────────────────────────────
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        color: const Color(0xFFF8F9FF),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Color(0xFFEB5757), size: 64),
+            const SizedBox(height: 16),
+            const Text("Oops! Something went wrong.", 
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1B2130))),
+            const SizedBox(height: 8),
+            const Text("We encountered a small technical hitch. Please restart the app.", 
+              textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF7D8494))),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => {}, // In production, we'd trigger a reload/restart
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2D60FF), foregroundColor: Colors.white),
+              child: const Text("Go Back"),
+            ),
+          ],
+        ),
+      ),
+    );
+  };
+
+  // Load environment variables
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (e) {
+    debugPrint("Warning: .env file not found. Using defaults.");
+  }
+  
+  // Initialize Firebase (Requires google-services.json for live FCM)
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint("Firebase initialization skipped: ${e.toString()}");
+  }
+  
+  // ── Runtime Permission Management ──────────────────────────────────────────
+  // Required to prevent SecurityException on Android 14+
+  try {
+    await [
+      Permission.location,
+      Permission.notification,
+    ].request();
+    debugPrint("Permissions requested successfully.");
+  } catch (e) {
+    debugPrint("Permission request failed: $e");
+  }
+
+  // ── Service Initialization Guards ─────────────────────────────────────────
+  try {
+    await BackgroundTrackingService.initializeService();
+  } catch (e) {
+    debugPrint("Background Tracking Service failed to initialize: $e");
+  }
+
+  try {
+    await NotificationService().initialize();
+  } catch (e) {
+    debugPrint("Notification Service failed to initialize: $e");
+  }
+  
   runApp(const BuzApp());
 }
 

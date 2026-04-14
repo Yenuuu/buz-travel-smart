@@ -36,8 +36,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
 
   int _currentNavIndex = 0;
 
-  late AnimationController _headerAnimCtrl;
-  late Animation<double> _headerFadeAnim;
+  AnimationController? _headerAnimCtrl;
+  Animation<double>? _headerFadeAnim;
 
   @override
   void initState() {
@@ -47,7 +47,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       duration: const Duration(milliseconds: 600),
     );
     _headerFadeAnim = CurvedAnimation(
-      parent: _headerAnimCtrl,
+      parent: _headerAnimCtrl!,
       curve: Curves.easeOut,
     );
     _loadUserAndData();
@@ -57,7 +57,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   void dispose() {
     _geofencing.stopMonitoring();
     _searchController.dispose();
-    _headerAnimCtrl.dispose();
+    _headerAnimCtrl?.dispose();
     super.dispose();
   }
 
@@ -74,7 +74,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     await _fetchNearestStop();
     await _fetchAvailableBuses();
     _startGeofencing();
-    _headerAnimCtrl.forward();
+    _headerAnimCtrl?.forward();
   }
 
   Future<void> _loadAllStops() async {
@@ -234,7 +234,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             // ── Scrollable body ─────────────────────────────────────────
             Expanded(
               child: FadeTransition(
-                opacity: _headerFadeAnim,
+                opacity: _headerFadeAnim ?? const AlwaysStoppedAnimation(1.0),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Column(
@@ -300,29 +300,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
+                Image.asset(
+                  'assets/images/buz_logo.png',
                   width: 28,
                   height: 28,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF1D4ED8), primaryBlue],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.directions_bus_filled_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
                 ),
                 const SizedBox(width: 6),
                 Text('BuZ',
                     style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: primaryBlue,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: textDark,
+                      letterSpacing: -0.5,
                     )),
               ],
             ),
@@ -332,14 +321,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1D4ED8), primaryBlue],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+              decoration: BoxDecoration(
+                gradient: primaryGradient,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryBlue.withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              borderRadius: BorderRadius.circular(12),
-            ),
             child: Center(
               child: Text(
                 _userInitial,
@@ -406,9 +398,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: primaryBlue.withOpacity(0.08),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -431,12 +423,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1D4ED8), primaryBlue],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: primaryGradient,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.tune_rounded,
                     color: Colors.white, size: 18),
@@ -517,20 +505,22 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               padding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isNearest ? primaryBlue : bgWhite,
-                borderRadius: BorderRadius.circular(14),
+                gradient: isNearest ? primaryGradient : null,
+                color: isNearest ? null : bgWhite,
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isNearest
-                      ? primaryBlue
-                      : Colors.grey.shade200,
+                      ? Colors.transparent
+                      : Colors.grey.shade100,
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: primaryBlue
-                        .withOpacity(isNearest ? 0.2 : 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                    color: isNearest
+                        ? primaryBlue.withOpacity(0.3)
+                        : Colors.black.withOpacity(0.04),
+                    blurRadius: 15,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
@@ -635,13 +625,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               style:
                   GoogleFonts.inter(fontSize: 13, color: textMuted)),
           const SizedBox(height: 16),
-          SizedBox(
+          Container(
             width: double.infinity,
             height: 48,
+            decoration: BoxDecoration(
+              gradient: primaryGradient,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: ElevatedButton.icon(
               onPressed: _openSearchSheet,
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryBlue,
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
@@ -733,11 +728,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1D4ED8), primaryBlue],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      gradient: primaryGradient,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(routeNum,
@@ -916,14 +907,15 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   // ── Bottom Navigation ──────────────────────────────────────────────────────
   Widget _buildBottomNav() {
     return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       decoration: BoxDecoration(
         color: bgWhite,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.07),
-              blurRadius: 16,
-              offset: const Offset(0, -2)),
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 20,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: SafeArea(
@@ -975,9 +967,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? primaryBlue.withOpacity(0.08)
+                ? primaryBlue.withOpacity(0.12)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -985,7 +977,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               Icon(
                 selected ? activeIcon : inactiveIcon,
                 color: selected ? primaryBlue : textMuted,
-                size: 24,
+                size: 22,
               ),
               const SizedBox(height: 4),
               Text(
@@ -1076,9 +1068,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF1D4ED8), primaryBlue],
-                    ),
+                    gradient: primaryGradient,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.search_rounded,
@@ -1424,11 +1414,7 @@ class _BoardingConfirmationSheetState
               padding:
                   const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF1D4ED8), primaryBlue],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradient: primaryGradient,
                 borderRadius:
                     BorderRadius.vertical(top: Radius.circular(24)),
               ),
@@ -1578,12 +1564,19 @@ class _BoardingConfirmationSheetState
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? primaryBlue.withOpacity(0.06) : bgWhite,
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? primaryBlue.withOpacity(0.04) : bgWhite,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? primaryBlue : Colors.grey.shade200,
+            color: selected ? primaryBlue : Colors.grey.shade100,
             width: selected ? 2 : 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -1591,9 +1584,7 @@ class _BoardingConfirmationSheetState
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1D4ED8), primaryBlue],
-                ),
+                gradient: primaryGradient,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(bus['routeNumber']?.toString() ?? '—',

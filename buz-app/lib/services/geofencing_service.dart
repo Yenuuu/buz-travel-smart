@@ -6,12 +6,18 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../constants.dart';
 
+import 'notification_service.dart';
+
 /// Handles background geofencing and onboard verification via periodic timers.
 class GeofencingService {
+  final NotificationService _notifications = NotificationService();
   Timer? _geofenceTimer;
   Timer? _onboardTimer;
   
   final _storage = const FlutterSecureStorage();
+
+  // Keep track of notified buses to avoid spamming
+  final Set<String> _notifiedBuses = {};
 
   Future<String?> _getUserId() async {
     final userDataStr = await _storage.read(key: 'user_data');
@@ -59,8 +65,24 @@ class GeofencingService {
         if (response.statusCode == 200) {
           final result = jsonDecode(response.body);
           final List<dynamic> nearbyBuses = result is List ? result : (result['nearbyBuses'] ?? []);
+          
           if (nearbyBuses.isNotEmpty) {
             onBusNearby(nearbyBuses);
+            
+            // Trigger local notification for the first nearby bus detected
+            final firstBus = nearbyBuses[0];
+            final busId = firstBus['busId'].toString();
+            
+            if (!_notifiedBuses.contains(busId)) {
+              _notifications.showLocalNotification(
+                title: "Bus Nearby! 🚌",
+                body: "Bus ${firstBus['plateNumber']} is arriving in approx. ${firstBus['estimatedArrival']} min.",
+              );
+              _notifiedBuses.add(busId);
+            }
+          } else {
+            // Clear cache if no buses nearby so we can notify again later
+            _notifiedBuses.clear();
           }
         }
       } catch (e) {

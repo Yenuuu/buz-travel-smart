@@ -224,20 +224,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF1D4ED8), primaryBlue],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.directions_bus_filled_rounded,
-                  color: Colors.white, size: 16),
-            ),
+            Image.asset('assets/images/buz_logo.png', width: 28, height: 28),
             const SizedBox(width: 8),
             Text('Live Tracking',
                 style: GoogleFonts.poppins(
@@ -262,7 +249,58 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ),
       ),
       body: tripSessionId == null 
-        ? Center(child: Text("Waiting for tracking data...", style: GoogleFonts.inter()))
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: primaryBlue.withOpacity(0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.location_searching_rounded,
+                      size: 48, color: primaryBlue.withOpacity(0.5)),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Trip Session Not Found',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: textDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'We couldn\'t find a valid trip session to track.',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    color: textMuted,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 12),
+                  ),
+                  child: Text(
+                    'Go Back',
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
         : Stack(
             children: [
               // Google Map filling Background
@@ -376,11 +414,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF1D4ED8), primaryBlue],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              gradient: primaryGradient,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Row(
@@ -445,9 +479,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           const SizedBox(height: 20),
 
                           // Safety button
-                          SizedBox(
+                          Container(
                             width: double.infinity,
                             height: 52,
+                            decoration: BoxDecoration(
+                              gradient: _isBoardingConfirmed ? primaryGradient : null,
+                              color: _isBoardingConfirmed ? null : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: ElevatedButton.icon(
                               onPressed: _isBoardingConfirmed
                                   ? () {
@@ -456,11 +495,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryBlue,
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
                                 disabledBackgroundColor:
-                                    Colors.grey.shade200,
+                                    Colors.transparent,
+                                disabledForegroundColor: textMuted,
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
+                                    borderRadius: BorderRadius.circular(12)),
                                 elevation: 0,
                               ),
                               icon: const Icon(Icons.security_rounded,
@@ -493,8 +534,16 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: bgWhite,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.15)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [

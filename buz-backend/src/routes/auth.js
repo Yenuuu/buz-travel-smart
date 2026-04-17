@@ -106,15 +106,17 @@ router.post('/login', loginValidation, async (req, res) => {
 
     // Constant-time check: even if user not found, still call verify to avoid timing attacks
     if (!user) {
+      console.warn(`[Auth Failure] User not found: "${email}"`);
       // Dummy hash to prevent timing oracle
       await argon2.hash('dummy_timing_guard');
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'User not found' });
     }
 
     // Verify password
     const valid = await argon2.verify(user.passwordHash, password);
     if (!valid) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      console.warn(`[Auth Failure] Incorrect password for user: "${email}"`);
+      return res.status(401).json({ error: 'Incorrect password' });
     }
 
     // Generate JWT with 30-day expiry

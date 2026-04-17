@@ -19,26 +19,44 @@ router.post('/bus-login', [
   const { busId, password } = req.body;
 
   try {
-    const busDevice = await prisma.busDevice.findUnique({
-      where: { busId },
-      include: {
-        bus: {
-          include: {
-            route: true
-          }
-        }
+    let busDevice = null;
+    
+    // Check if busId is a valid UUID before querying BusDevice
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(busId);
+
+    if (isUuid) {
+      try {
+        busDevice = await prisma.busDevice.findUnique({
+          where: { busId },
+          include: { bus: { include: { route: true } } }
+        });
+      } catch (e) {
+        // Log query error but continue
+        console.error('[bus-login] UUID lookup failed:', e.message);
       }
-    });
+    }
+
+    // Fallback: try finding by plateNumber if UUID lookup failed or input wasn't UUID
+    if (!busDevice) {
+      const bus = await prisma.bus.findUnique({ where: { plateNumber: busId } });
+      if (bus) {
+        busDevice = await prisma.busDevice.findUnique({
+          where: { busId: bus.id },
+          include: { bus: { include: { route: true } } }
+        });
+      }
+    }
 
     if (!busDevice) {
-      // Prevent timing attacks
+      console.warn(`[Login Failure] Bus device not found for ID/Plate: "${busId}"`);
       await argon2.hash('dummy');
-      return res.status(401).json({ error: 'Invalid bus credentials' });
+      return res.status(401).json({ error: 'Bus not found or invalid ID' });
     }
 
     const isValid = await argon2.verify(busDevice.passwordHash, password);
     if (!isValid) {
-      return res.status(401).json({ error: 'Invalid bus credentials' });
+      console.warn(`[Login Failure] Incorrect password for Bus: "${busDevice.bus.plateNumber}"`);
+      return res.status(401).json({ error: 'Incorrect bus password' });
     }
 
     const busSessionToken = jwt.sign({ busId: busDevice.busId, type: 'busSession' }, JWT_SECRET, { expiresIn: '8h' });

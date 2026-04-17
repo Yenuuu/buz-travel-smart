@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:flutter_background_service/flutter_background_service.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../constants.dart';
 
 class JourneyDashboardScreen extends StatefulWidget {
@@ -14,6 +16,7 @@ class JourneyDashboardScreen extends StatefulWidget {
 
 class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   final ApiService _apiService = ApiService();
+  final AuthService _auth = AuthService();
   
   Map<String, dynamic>? _busInfo;
   String? _driverId;
@@ -24,9 +27,33 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   double _currentSpeed = 0.0;
   Duration _duration = Duration.zero;
   Timer? _timer;
-  
-  IO.Socket? _socket;
-  StreamSubscription<Position>? _positionStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenToService();
+  }
+
+  void _listenToService() {
+    final service = FlutterBackgroundService();
+    
+    service.on('locationUpdate').listen((event) {
+      if (mounted && _isActive) {
+        setState(() {
+          _currentSpeed = (event?['speed'] ?? 0.0).toDouble();
+        });
+      }
+    });
+
+    service.on('statusUpdate').listen((event) {
+      if (mounted) {
+        final status = event?['status'];
+        if (status == 'idle' && _isActive) {
+          setState(() => _isActive = false);
+        }
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -47,8 +74,6 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _positionStream?.cancel();
-    _socket?.disconnect();
     super.dispose();
   }
 
@@ -92,57 +117,27 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   void _startTracking() {
-    // 1. Connect to Socket.io
-    _socket = IO.io(BASE_URL, <String, dynamic>{
-      'transports': ['websocket'],
-      'autoConnect': false,
-    });
+    final service = FlutterBackgroundService();
     
-    _socket!.connect();
-    _socket!.onConnect((_) {
-      _socket!.emit('join-trip', {'tripSessionId': _tripSessionId});
+    // Start the tracking logic in the service isolate
+    service.invoke('startTracking', {
+      'tripSessionId': _tripSessionId,
+      'busPlate': _busInfo?['plateNumber'] ?? 'Bus',
     });
 
-    // 2. Start Timer
+    // 2. Local UI Timer for duration display
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         _duration = Duration(seconds: timer.tick);
       });
     });
-
-    // 3. Start Geolocator stream
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
-    );
-
-    _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
-      final speedKmh = position.speed * 3.6;
-      setState(() {
-        _currentSpeed = speedKmh < 0 ? 0 : speedKmh; // Position.speed can be -1 if unavailable
-      });
-
-      if (_socket != null && _socket!.connected) {
-        _socket!.emit('location', {
-          'type': 'location',
-          'tripSessionId': _tripSessionId,
-          'latitude': position.latitude,
-          'longitude': position.longitude,
-          'speed': _currentSpeed,
-          'timestamp': DateTime.now().toIso8601String(),
-        });
-      }
-    });
   }
 
   Future<void> _endJourney() async {
     _timer?.cancel();
-    _positionStream?.cancel();
     
-    if (_socket != null) {
-      _socket!.emit('end', {'tripSessionId': _tripSessionId});
-      _socket!.disconnect();
-    }
+    final service = FlutterBackgroundService();
+    service.invoke('stopTracking');
 
     try {
       await _apiService.post('/api/trips/end', {
@@ -168,12 +163,38 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     if (_busInfo == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
-      backgroundColor: bgWhite,
+      backgroundColor: bgSurface,
       appBar: AppBar(
-        title: const Text("Journey Dashboard"),
-        backgroundColor: primaryBlue,
-        foregroundColor: Colors.white,
+        title: Text("Journey Dashboard", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+        backgroundColor: bgWhite,
+        foregroundColor: textDark,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.white),
+            onPressed: () async {
+              if (_isActive) {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text("Active Journey"),
+                    content: const Text("You are currently in an active journey. Logging out will stop tracking. Continue?"),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Logout", style: TextStyle(color: sosRed))),
+                    ],
+                  ),
+                );
+                if (confirm != true) return;
+                await _endJourney();
+              }
+              await _auth.logout();
+              if (mounted) Navigator.pushReplacementNamed(context, '/login');
+            },
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -181,25 +202,37 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: surfaceBlue,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: primaryBlue.withOpacity(0.3)),
+                gradient: primaryGradient,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryBlue.withOpacity(0.2),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
-                  Text(_busInfo!['plateNumber'], style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: primaryBlue)),
-                  Text(_busInfo!['routeName'], style: const TextStyle(fontSize: 16, color: textDark)),
-                  const SizedBox(height: 8),
-                  const Divider(),
-                  const SizedBox(height: 8),
+                  Text(_busInfo!['plateNumber'], 
+                    style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1)),
+                  Text(_busInfo!['routeName'], 
+                    style: GoogleFonts.inter(fontSize: 16, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 16),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withOpacity(0.2),
+                  ),
+                  const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.person, color: textMuted, size: 20),
+                      const Icon(Icons.person_rounded, color: Colors.white70, size: 20),
                       const SizedBox(width: 8),
-                      Text(_driverName ?? "Unknown Driver", style: const TextStyle(fontSize: 16, color: textDark, fontWeight: FontWeight.w600)),
+                      Text(_driverName ?? "Unknown Driver", 
+                        style: GoogleFonts.inter(fontSize: 15, color: Colors.white, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ],
@@ -209,11 +242,11 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.circle, size: 16, color: _isActive ? successGreen : Colors.grey),
+                Icon(Icons.circle, size: 12, color: _isActive ? successGreen : textMuted),
                 const SizedBox(width: 8),
                 Text(
-                  _isActive ? "Journey Active" : "Ready to Start",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _isActive ? successGreen : Colors.grey),
+                  _isActive ? "JOURNEY ACTIVE" : "READY TO START",
+                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: _isActive ? successGreen : textMuted, letterSpacing: 1.2),
                 )
               ],
             ),
@@ -229,29 +262,45 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
             ],
             const Spacer(),
             if (!_isActive)
-              SizedBox(
+              Container(
                 height: 60,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [successGreen, Color(0xFF16A34A)]),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(color: successGreen.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+                  ],
+                ),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: successGreen,
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
                   onPressed: _startJourney,
-                  child: const Text("START JOURNEY", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+                  child: Text("START JOURNEY", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
                 ),
               )
             else
-              SizedBox(
+              Container(
                 height: 60,
+                decoration: BoxDecoration(
+                  color: sosRed,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(color: sosRed.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+                  ],
+                ),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: sosRed,
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
                   onPressed: _endJourney,
-                  child: const Text("END JOURNEY", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+                  child: Text("END JOURNEY", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
                 ),
               ),
             const SizedBox(height: 24),
@@ -263,20 +312,20 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
   Widget _buildStatCard(String title, String value) {
     return Container(
-      width: 140,
-      padding: const EdgeInsets.all(16),
+      width: MediaQuery.of(context).size.width * 0.42,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, spreadRadius: 1),
+          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
         children: [
-          Text(title, style: const TextStyle(fontSize: 14, color: textMuted)),
+          Text(title, style: GoogleFonts.inter(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
           const SizedBox(height: 8),
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textDark)),
+          Text(value, style: GoogleFonts.poppins(fontSize: 22, fontWeight: FontWeight.w800, color: textDark)),
         ],
       ),
     );

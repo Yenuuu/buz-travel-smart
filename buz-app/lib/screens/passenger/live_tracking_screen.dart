@@ -221,14 +221,86 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return Scaffold(
       backgroundColor: bgWhite,
       appBar: AppBar(
-        title: Text('Live Tracking', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/images/buz_logo.png', width: 28, height: 28),
+            const SizedBox(width: 8),
+            Text('Live Tracking',
+                style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w700, color: textDark)),
+          ],
+        ),
         backgroundColor: bgWhite,
         scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: true,
+        leading: GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            margin: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: surfaceBlue,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: textDark, size: 18),
+          ),
+        ),
       ),
       body: tripSessionId == null 
-        ? Center(child: Text("Waiting for tracking data...", style: GoogleFonts.inter()))
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: primaryBlue.withOpacity(0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.location_searching_rounded,
+                      size: 48, color: primaryBlue.withOpacity(0.5)),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Trip Session Not Found',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: textDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'We couldn\'t find a valid trip session to track.',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    color: textMuted,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 12),
+                  ),
+                  child: Text(
+                    'Go Back',
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
         : Stack(
             children: [
               // Google Map filling Background
@@ -261,98 +333,186 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     ),
                     child: SingleChildScrollView(
                       controller: scrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Drag handle
                           Center(
                             child: Container(
                               width: 40,
-                              height: 5,
+                              height: 4,
+                              margin: const EdgeInsets.only(bottom: 16),
                               decoration: BoxDecoration(
-                                color: Colors.grey[300],
-                                borderRadius: BorderRadius.circular(10),
+                                color: Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          
+
+                          // Route + Plate row
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(routeName ?? 'Loading Route...', 
-                                style: GoogleFonts.poppins(
-                                  fontSize: 20, 
-                                  fontWeight: FontWeight.bold, 
-                                  color: primaryBlue
-                                )),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey[200],
-                                  borderRadius: BorderRadius.circular(8)
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      routeName ?? 'Loading Route...',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                        color: textDark,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    if (busPlate != null) ...[  
+                                      const SizedBox(height: 2),
+                                      Text(busPlate!,
+                                          style: GoogleFonts.inter(
+                                              fontSize: 13, color: textMuted)),
+                                    ],
+                                  ],
                                 ),
-                                child: Text(busPlate ?? '...',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 14, 
-                                    fontWeight: FontWeight.w600, 
-                                    color: textMuted
-                                  )),
-                              )
+                              ),
+                              // Live badge
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: successGreen.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: successGreen,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text('LIVE',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: successGreen,
+                                        )),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
+
                           const SizedBox(height: 16),
-                          
-                          Text(
-                            fromStop != null ? 'Arriving at ${fromStop!['name']} in ~$_etaMins mins' : 'Calculating ETA...',
-                            style: GoogleFonts.inter(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: primaryBlue,
+
+                          // ETA — large
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              gradient: primaryGradient,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        fromStop != null
+                                            ? 'Arriving at ${fromStop!["name"]}'
+                                            : 'Calculating ETA...',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          color: Colors.white.withOpacity(0.8),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _etaMins > 0
+                                            ? '~$_etaMins mins'
+                                            : 'Arriving soon',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.schedule_rounded,
+                                    color: Colors.white, size: 36),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          
-                          Text(
-                            toStop != null ? 'Journey to ${toStop!['name']} ≈ $_journeyMins mins' : 'Calculating journey time...',
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              color: textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          const Divider(),
-                          const SizedBox(height: 16),
-                          
+
+                          const SizedBox(height: 14),
+
+                          // Info chips row
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Fare', style: GoogleFonts.inter(fontSize: 16, color: textMuted)),
-                              Text('LKR ${fare?.toStringAsFixed(2) ?? "0.00"}', 
-                                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: textDark)),
+                              _infoChip(
+                                icon: Icons.route_rounded,
+                                label: 'Journey',
+                                value: toStop != null
+                                    ? '$_journeyMins min'
+                                    : '—',
+                                color: primaryBlue,
+                              ),
+                              const SizedBox(width: 10),
+                              _infoChip(
+                                icon: Icons.payments_outlined,
+                                label: 'Fare',
+                                value:
+                                    'LKR ${fare?.toStringAsFixed(0) ?? "0"}',
+                                color: successGreen,
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 24),
-                          
-                          SizedBox(
+
+                          const SizedBox(height: 20),
+
+                          // Safety button
+                          Container(
                             width: double.infinity,
                             height: 52,
+                            decoration: BoxDecoration(
+                              gradient: _isBoardingConfirmed ? primaryGradient : null,
+                              color: _isBoardingConfirmed ? null : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: ElevatedButton.icon(
-                              onPressed: _isBoardingConfirmed ? () {
-                                Navigator.pushNamed(context, '/safety-dashboard');
-                              } : null,
+                              onPressed: _isBoardingConfirmed
+                                  ? () {
+                                      Navigator.pushNamed(
+                                          context, '/safety-dashboard');
+                                    }
+                                  : null,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryBlue,
-                                disabledBackgroundColor: Colors.grey[300],
-                                disabledForegroundColor: Colors.grey[600],
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                disabledBackgroundColor:
+                                    Colors.transparent,
+                                disabledForegroundColor: textMuted,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
                                 elevation: 0,
                               ),
-                              icon: const Icon(Icons.security),
-                              label: Text('Safety', 
-                                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
+                              icon: const Icon(Icons.security_rounded,
+                                  color: Colors.white),
+                              label: Text('Safety Dashboard',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white)),
                             ),
-                          )
+                          ),
                         ],
                       ),
                     ),
@@ -361,6 +521,54 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             ],
           ),
+    );
+  }
+
+  Widget _infoChip({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: bgWhite,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.15)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: textMuted,
+                      fontWeight: FontWeight.w500,
+                    )),
+                Text(value,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    )),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

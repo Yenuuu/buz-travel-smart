@@ -80,6 +80,12 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
         title: const Text('Select Driver'),
         backgroundColor: primaryBlue,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => Navigator.pushReplacementNamed(context, '/driver-login'),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),

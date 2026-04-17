@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -11,6 +13,7 @@ class OwnerHomeScreen extends StatefulWidget {
 
 class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   final ApiService _apiService = ApiService();
+  final AuthService _auth = AuthService();
   List _buses = [];
   List _drivers = [];
   bool _isLoading = true;
@@ -51,11 +54,22 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
-      backgroundColor: surfaceBlue,
+      backgroundColor: bgSurface,
       appBar: AppBar(
-        title: const Text("My Dashboard", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: primaryBlue,
+        title: Text("My Dashboard", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+        backgroundColor: bgWhite,
+        foregroundColor: textDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.white),
+            onPressed: () async {
+               await _auth.logout();
+               if (mounted) Navigator.pushReplacementNamed(context, '/login');
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -84,20 +98,20 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             
             const SizedBox(height: 48),
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.amber.shade100,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.shade300)
+                color: const Color(0xFFFFFBEB), // Amber 50
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFEF3C7)) // Amber 100
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: Colors.amber),
-                  SizedBox(width: 12),
+                  const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 20),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       "For any modifications to approved records, please contact BuZ administration.",
-                      style: TextStyle(color: Color(0xFF92400E), fontSize: 13),
+                      style: GoogleFonts.inter(color: const Color(0xFF92400E), fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   )
                 ],
@@ -110,27 +124,40 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   }
 
   Widget _buildSectionHeader(String title) {
-    return Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textDark));
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 4),
+      child: Text(title, style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, color: textDark)),
+    );
   }
 
   Widget _buildBusCard(dynamic bus) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
       child: ListTile(
-        leading: const Icon(Icons.directions_bus, color: primaryBlue),
-        title: Text(bus['plateNumber'], style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(bus['route']?['name'] ?? "Route N/A"),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
+          child: const Icon(Icons.directions_bus_rounded, color: primaryBlue, size: 20),
+        ),
+        title: Text(bus['plateNumber'], style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
+        subtitle: Text(bus['route']?['name'] ?? "Route N/A", style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: _getStatusColor(bus['status']).withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _getStatusColor(bus['status']))
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
             bus['status'], 
-            style: TextStyle(color: _getStatusColor(bus['status']), fontSize: 12, fontWeight: FontWeight.bold)
+            style: GoogleFonts.inter(color: _getStatusColor(bus['status']), fontSize: 11, fontWeight: FontWeight.w800)
           ),
         ),
       ),
@@ -138,23 +165,32 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   }
 
   Widget _buildDriverCard(dynamic driver) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
       child: ListTile(
-        leading: const CircleAvatar(backgroundColor: surfaceBlue, child: Icon(Icons.person, color: textMuted)),
-        title: Text(driver['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text("NIC: ${driver['nicNumber']}"),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        leading: CircleAvatar(
+          radius: 20,
+          backgroundColor: surfaceBlue, 
+          child: const Icon(Icons.person_rounded, color: primaryBlue, size: 20)),
+        title: Text(driver['name'], style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
+        subtitle: Text("NIC: ${driver['nicNumber']}", style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: _getStatusColor(driver['status']).withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _getStatusColor(driver['status']))
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
             driver['status'], 
-            style: TextStyle(color: _getStatusColor(driver['status']), fontSize: 12, fontWeight: FontWeight.bold)
+            style: GoogleFonts.inter(color: _getStatusColor(driver['status']), fontSize: 11, fontWeight: FontWeight.w800)
           ),
         ),
       ),
@@ -162,16 +198,24 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   }
 
   Widget _buildActionButton(String label, IconData icon, VoidCallback onPressed) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
       height: 52,
+      decoration: BoxDecoration(
+        gradient: primaryGradient,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: primaryBlue.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
       child: ElevatedButton.icon(
-        icon: Icon(icon),
-        label: Text(label),
+        icon: Icon(icon, size: 20),
+        label: Text(label, style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryBlue,
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           elevation: 0,
         ),
         onPressed: onPressed,

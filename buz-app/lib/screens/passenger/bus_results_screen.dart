@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../services/eta_service.dart';
+import '../../widgets/ai_agent_fab.dart';
 
 class BusResultsScreen extends StatefulWidget {
   const BusResultsScreen({super.key});
@@ -101,6 +102,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
           ],
         ),
       ),
+      floatingActionButton: const AiAgentFab(),
     );
   }
 

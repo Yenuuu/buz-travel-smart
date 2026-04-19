@@ -6,6 +6,8 @@ import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/geofencing_service.dart';
+import '../../widgets/app_drawer.dart';
+import '../../widgets/ai_agent_fab.dart';
 
 class PassengerHomeScreen extends StatefulWidget {
   const PassengerHomeScreen({super.key});
@@ -16,6 +18,7 @@ class PassengerHomeScreen extends StatefulWidget {
 
 class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     with SingleTickerProviderStateMixin {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ApiService _api = ApiService();
   final AuthService _auth = AuthService();
   final GeofencingService _geofencing = GeofencingService();
@@ -224,7 +227,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: bgSurface,
+      drawer: const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [
@@ -269,6 +274,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           ],
         ),
       ),
+      floatingActionButton: const AiAgentFab(),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -282,7 +288,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         children: [
           // Hamburger
           GestureDetector(
-            onTap: () {},
+            onTap: () => _scaffoldKey.currentState?.openDrawer(),
             child: Container(
               width: 40,
               height: 40,

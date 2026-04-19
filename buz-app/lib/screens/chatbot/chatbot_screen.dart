@@ -92,10 +92,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     return Scaffold(
       backgroundColor: surfaceBlue,
       appBar: AppBar(
-        title: Column(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text('BuZ Assistant', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-            Text('Online Help', style: GoogleFonts.inter(fontSize: 12, color: Colors.white.withOpacity(0.8))),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: Image.asset('assets/images/mr_buz.png', width: 24, height: 24, 
+                errorBuilder: (ctx, err, st) => const Icon(Icons.smart_toy_rounded, color: primaryBlue, size: 20)),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('BuZ Assistant', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                Text('Online Help', style: GoogleFonts.inter(fontSize: 11, color: Colors.white.withOpacity(0.8))),
+              ],
+            ),
           ],
         ),
         centerTitle: true,

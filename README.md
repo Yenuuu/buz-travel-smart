@@ -1,46 +1,95 @@
 # 🚌 BuZ – Travel Smart
 
-**BuZ** is a state-of-the-art public transport management and journey-hacking ecosystem designed for Sri Lanka. It combines a high-fidelity Flutter mobile application with a powerful Node.js/Prisma backend to provide real-time bus tracking, automated booking, and AI-powered passenger support.
+**BuZ** is a state-of-the-art public transport management and journey-hacking ecosystem designed for Sri Lanka. It combines a high-fidelity Flutter mobile application with a powerful Node.js/Prisma backend to provide real-time bus tracking, automated boarding detection, and AI-powered passenger support.
 
 ---
 
-## 🚀 Key Features
+## 📐 System Architecture
 
-### 👤 Passenger Experience
-*   **Smart Search**: Find the best bus routes between any two stops with live ETA calculations.
-*   **Real-time Tracking**: Visualize bus locations on an interactive Google Map via Socket.io.
-*   **Mr. BuZ AI Assistant**: A global, persistent support agent that answers travel questions, provides fare info, and helps with navigation.
-*   **Integrated Payments**: Managed digital wallet with support for multiple payment methods.
-*   **Journey History**: Complete audit trail of past travels, including routes and timestamps.
-*   **Safe Travel (SOS)**: One-tap emergency triggers and direct support calling.
-*   **Multi-language**: Full support for English, Sinhala, and Tamil.
+BuZ operates on a real-time **Client-Server-Socket** architecture, enabling sub-second latency for location streaming and automated geofencing triggers.
 
-### 🤖 Mr. BuZ AI Agent
-The built-in assistant uses **Google Gemini** (with OpenAI fallback) to:
-*   Identify the cheapest and fastest routes.
-*   Explain fare structures and AC surcharges.
-*   Provide real-time updates on active buses.
-*   Offer smart, rule-based fallbacks if AI services are unavailable.
+```mermaid
+graph TD
+    subgraph "Passenger Device (Flutter)"
+        App[Flutter App UI]
+        GMap[Google Maps SDK]
+        SocketC[Socket.io Client]
+        GF[Geofencing Service]
+        Chat[Mr. BuZ UI]
+    end
+
+    subgraph "Backend Services (Node.js)"
+        Auth[Auth Middleware]
+        API[Express REST API]
+        SocketS[Socket.io Server]
+        RuleEngine[Smart AI Fallback]
+    end
+
+    subgraph "Data & External"
+        DB[(PostgreSQL / Prisma)]
+        GMapsAPI[Google Maps API]
+        Gemini[Google Gemini API]
+        OpenAI[OpenAI API]
+    end
+
+    %% Interactions
+    App --> API
+    App --> GMap
+    SocketC <--> SocketS
+    GF --> API
+    API <--> DB
+    API --> Gemini
+    API --> OpenAI
+    API --> RuleEngine
+    GMap <--> GMapsAPI
+```
 
 ---
 
-## 🛠 Tech Stack
+## 🧠 Core Methodology: Geofencing
 
-### Frontend (Mobile App)
-*   **Framework**: Flutter (v3.5+)
-*   **Maps**: `google_maps_flutter`
-*   **State Management**: Provider
-*   **Real-time**: `socket_io_client`
-*   **Design**: custom design system using `GoogleFonts` (Poppins for headings, Inter for body).
-*   **Persistence**: `flutter_secure_storage` & `shared_preferences`.
+While the initial proposal explored QR-based activation, the **BuZ MVP** has pivoted to a high-performance **Geofencing Pipeline** for a more seamless user experience:
 
-### Backend (API & Server)
-*   **Runtime**: Node.js
-*   **Framework**: Express.js
-*   **Database**: PostgreSQL
-*   **ORM**: Prisma
-*   **Auth**: JWT (JSON Web Tokens) with `argon2` hashing.
-*   **Security**: `helmet`, `cors`, and `express-rate-limit`.
+*   **Boarding Detection**: The app polls user GPS data every **15 seconds** and cross-references it with live bus trajectories on the server via `POST /api/trips/geofence-check`.
+*   **Onboard Verification**: Once a journey starts, a background loop verifies the user's presence every **60 seconds** via `POST /api/trips/verify-still-onboard`. 
+*   **Fallback Strategy**: QR-scanning infrastructure is maintained as a fallback mechanism for low-GPS accuracy environments.
+
+---
+
+## 📋 Requirement Specifications
+
+### Functional Requirements
+| ID | Requirement | Description |
+| :--- | :--- | :--- |
+| **F01** | **Intelligent Search** | Multi-stop search with live ETA calculations based on traffic and bus data. |
+| **F02** | **Live Tracking** | Sub-second visual updates of bus markers on an interactive Google Map. |
+| **F03** | **AI Assistant** | "Mr. BuZ" providing contextual support using Gemini/OpenAI/Rule-based engines. |
+| **F04** | **Safety Suite** | One-tap SOS triggers and direct emergency calling to transport authorities. |
+| **F05** | **Finance Mgmt** | Stateful credit card management and wallet UI for future fare integration. |
+
+### Non-Functional Requirements
+| ID | Requirement | Description |
+| :--- | :--- | :--- |
+| **N01** | **Security** | JWT-based session protection and Argon2id password hashing. |
+| **N02** | **Aesthetics** | Premium design system using Poppins (Headings) and Inter (Body) fonts. |
+| **N03** | **Availability** | Multi-engine AI fallback ensures 100% service uptime for "Mr. BuZ". |
+| **N04** | **Persistence** | Secure local storage for tokens with sensitive data rotation. |
+
+---
+
+## 🎯 Scope Specification
+
+### ✅ In-Scope (Functional MVP)
+*   **WebSocket Infrastructure**: Real-time location streaming and socket state management.
+*   **Geofencing Monitoring**: Automatic detection of boarding/alighting events.
+*   **Passenger Support Ecosystem**: "Mr. BuZ" AI agent and unified Help & Support center.
+*   **Authentication & Safety**: Secure user lifecycle and SOS emergency workflows.
+
+### ❌ Out-of-Scope (Future Iterations)
+*   **Train Integration**: System remains strictly optimized for Sri Lankan Bus Transport.
+*   **Multi-Bus Chaining**: Advanced route chaining across multiple transfers.
+*   **Arrival ML Prediction**: Current ETAs use linear trajectory models rather than ML.
+*   **Hardware Occupancy**: Bus load detection remains a software-based estimate.
 
 ---
 
@@ -51,41 +100,15 @@ buz-travel-smart/
 ├── buz-app/          # Flutter Mobile Application
 │   ├── lib/
 │   │   ├── screens/  # Feature-specific UI (Auth, Passenger, Chatbot)
-│   │   ├── services/ # API, Geofencing, and Auth logic
+│   │   ├── services/ # API, Geofencing, and Auth logic (15s/60s polling)
 │   │   └── widgets/  # Shared components (AppDrawer, AiAgentFab)
-│   └── assets/       # Brand icons and images
+│   └── assets/       # Brand icons (Mr. BuZ) and images
 └── buz-backend/      # Node.js REST API & WebSocket Server
-    ├── prisma/       # Database Schema & Seed scripts
     ├── src/
     │   ├── routes/   # API Endpoints (Auth, AI, Search, Trips)
     │   └── socket/   # Real-time WebSocket handlers
-    └── server.js     # Main entry point
+    └── prisma/       # Database Schema & Migrations
 ```
-
----
-
-## ⚙️ Setup & Installation
-
-### 1. Backend Configuration
-1.  Navigate to `buz-backend/`.
-2.  Install dependencies: `npm install`.
-3.  Configure `.env` file:
-    ```env
-    DATABASE_URL="postgresql://user:pass@localhost:5432/buz_db"
-    JWT_SECRET="your_secret_key"
-    PORT=3000
-    OPENAI_API_KEY="sk-..."
-    GEMINI_API_KEY="AIza..."
-    GOOGLE_MAPS_API_KEY="AIza..."
-    ```
-4.  Run migrations: `npx prisma migrate dev`.
-5.  Start server: `npm run dev`.
-
-### 2. Frontend Configuration
-1.  Navigate to `buz-app/`.
-2.  Install dependencies: `flutter pub get`.
-3.  Configure `.env` in the root of `buz-app/` with your `BASE_URL`.
-4.  Run the app: `flutter run`.
 
 ---
 
@@ -99,15 +122,5 @@ buz-travel-smart/
 
 ---
 
-## 🎨 Design System
-
-*   **Typography**: Poppins (Bold/SemiBold) for headers, Inter for long-form text.
-*   **Primary Colors**:
-    *   `#0047AB` (Primary Blue)
-    *   `#F8FAFC` (Background Surface)
-*   **Spacing**: 8-point grid system for consistent layouts.
-
----
-
 > [!NOTE]
-> This project was built by **Group 08** as part of the Enterprise Application Development module.
+> This project was built by **Group 08** for the Enterprise Application Development module.

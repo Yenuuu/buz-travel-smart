@@ -34,11 +34,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_maps_flutter: ^2.5.0
   geolocator: ^14.0.2
-<<<<<<< HEAD
-  permission_handler: ^11.0.0
-=======
   permission_handler: ^12.0.1
->>>>>>> 950b745f611764579a9a641b32694c859b139396
   http: ^1.2.0
   flutter_secure_storage: ^10.0.0
   provider: ^6.1.0
@@ -50,9 +46,6 @@ dependencies:
   flutter_rating_bar: ^4.0.1
   image_picker: ^1.0.7
   share_plus: ^12.0.2
-<<<<<<< HEAD
-  url_launcher: ^6.3.1
-=======
   url_launcher: ^6.3.2
   flutter_background_service: ^5.1.0
   flutter_background_service_android: ^6.3.1
@@ -61,7 +54,6 @@ dependencies:
   firebase_core: ^4.7.0
   firebase_messaging: ^16.2.0
   firebase_analytics: ^12.3.0
->>>>>>> 950b745f611764579a9a641b32694c859b139396
 
 dev_dependencies:
   flutter_test:

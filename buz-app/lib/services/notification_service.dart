@@ -24,6 +24,19 @@ class NotificationService {
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
     
+    // Explicitly create the tracking channel for the foreground service
+    const AndroidNotificationChannel trackingChannel = AndroidNotificationChannel(
+      'buz_tracking', // id
+      'BuZ Tracking', // name
+      description: 'Used for live journey tracking', // description
+      importance: Importance.high, // Increased importance for foreground service reliability
+    );
+
+    // Create the channel on Android
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(trackingChannel);
+    
     const InitializationSettings initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
     );

@@ -105,15 +105,15 @@ void main() async {
 
   // ── Service Initialization Guards ─────────────────────────────────────────
   try {
-    await BackgroundTrackingService.initializeService();
-  } catch (e) {
-    debugPrint("Background Tracking Service failed to initialize: $e");
-  }
-
-  try {
     await NotificationService().initialize();
   } catch (e) {
     debugPrint("Notification Service failed to initialize: $e");
+  }
+
+  try {
+    await BackgroundTrackingService.initializeService();
+  } catch (e) {
+    debugPrint("Background Tracking Service failed to initialize: $e");
   }
   
   runApp(const BuzApp());

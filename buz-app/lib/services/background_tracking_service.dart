@@ -24,7 +24,7 @@ class BackgroundTrackingService {
         isForegroundMode: true,
         notificationChannelId: 'buz_tracking',
         initialNotificationTitle: 'BuZ Tracking',
-        initialNotificationContent: 'Initializing...',
+        initialNotificationContent: 'Ready to track your journey.',
         foregroundServiceTypes: [AndroidForegroundType.location],
       ),
       iosConfiguration: IosConfiguration(
@@ -45,6 +45,10 @@ class BackgroundTrackingService {
     DartPluginRegistrant.ensureInitialized();
 
     if (service is AndroidServiceInstance) {
+      // Immediate call to ensure the service is recognized as a foreground service
+      // with the notification we configured in initializeService
+      service.setAsForegroundService();
+
       service.on('setAsForeground').listen((event) {
         service.setAsForegroundService();
       });

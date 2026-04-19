@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../constants.dart';
 import '../../services/auth_service.dart';
 
@@ -12,12 +14,14 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final AuthService _auth = AuthService();
+  final ImagePicker _picker = ImagePicker();
   final _formKey = GlobalKey<FormState>();
   
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
   
+  File? _imageFile;
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -35,6 +39,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _emailController = TextEditingController(text: user?['email'] ?? '');
         _phoneController = TextEditingController(text: user?['phone'] ?? '');
         _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _pickImage() async {
+    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      setState(() {
+        _imageFile = File(image.path);
       });
     }
   }
@@ -95,18 +108,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           CircleAvatar(
                             radius: 60,
                             backgroundColor: surfaceBlue,
-                            child: Icon(Icons.person_rounded, size: 60, color: primaryBlue.withOpacity(0.5)),
+                            backgroundImage: _imageFile != null ? FileImage(_imageFile!) : null,
+                            child: _imageFile == null 
+                              ? Icon(Icons.person_rounded, size: 60, color: primaryBlue.withOpacity(0.5))
+                              : null,
                           ),
                           Positioned(
                             bottom: 0,
                             right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: const BoxDecoration(
-                                color: primaryBlue,
-                                shape: BoxShape.circle,
+                            child: GestureDetector(
+                              onTap: _pickImage,
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: const BoxDecoration(
+                                  color: primaryBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 20),
                               ),
-                              child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 20),
                             ),
                           ),
                         ],

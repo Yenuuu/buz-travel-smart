@@ -24,6 +24,55 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void _forgotPassword() {
+    final resetEmailController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Enter your email or phone to receive a reset link.', 
+              style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: resetEmailController,
+              decoration: InputDecoration(
+                hintText: 'email@example.com',
+                prefixIcon: const Icon(Icons.email_outlined, size: 20),
+                filled: true,
+                fillColor: surfaceBlue,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: GoogleFonts.inter(color: textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (resetEmailController.text.isEmpty) return;
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Password reset link sent! Please check your inbox.'),
+                  backgroundColor: primaryBlue,
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: primaryBlue),
+            child: Text('Send Link', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _login() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -148,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             letterSpacing: 1.2,
                           )),
                         GestureDetector(
-                          onTap: () {},
+                          onTap: _forgotPassword,
                           child: Text('Forgot Password?',
                             style: GoogleFonts.inter(
                               fontSize: 12,

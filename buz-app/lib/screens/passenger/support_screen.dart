@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../constants.dart';
 
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
+
+  Future<void> _makeCall(String number) async {
+    final Uri url = Uri.parse('tel:$number');
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +45,7 @@ class SupportScreen extends StatelessWidget {
                     "How can we help you?",
                     style: GoogleFonts.poppins(
                       color: Colors.white,
-                      fontSize: 20,
+                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -55,17 +63,17 @@ class SupportScreen extends StatelessWidget {
               "Live Chat",
               "Connect with an agent now",
               Icons.chat_bubble_outline_rounded,
-              onTap: () {},
+              onTap: () => Navigator.pushNamed(context, '/chatbot'),
             ),
             _buildContactOption(
               "Call Support",
-              "+1 (800) BUZ-SMART",
+              "1938",
               Icons.phone_in_talk_outlined,
-              onTap: () {},
+              onTap: () => _makeCall('1938'),
             ),
             _buildContactOption(
               "Email Us",
-              "support@buz.com",
+              "support@buz.lk",
               Icons.alternate_email_rounded,
               onTap: () {},
             ),
@@ -78,9 +86,18 @@ class SupportScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _buildFaqItem("How do I book a seat?"),
-            _buildFaqItem("Can I cancel my journey?"),
-            _buildFaqItem("How does live tracking work?"),
+            _buildFaqItem(
+              "How do I book a seat?",
+              "Select your route in the home screen, choose an AC bus with seat plan enabled, and select your preferred seat before completing the booking."
+            ),
+            _buildFaqItem(
+              "Can I cancel my journey?",
+              "Yes, journeys can be cancelled up to 1 hour before departure for a full refund. Visit your travel history to manage cancellations."
+            ),
+            _buildFaqItem(
+              "How does live tracking work?",
+              "Our buses are equipped with GPS tracking. Once a trip is active, you can see the bus location in real-time on your map along with estimated arrival times."
+            ),
           ],
         ),
       ),
@@ -111,19 +128,20 @@ class SupportScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFaqItem(String question) {
+  Widget _buildFaqItem(String question, String answer) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: bgWhite,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: surfaceBlue),
       ),
-      child: Row(
+      child: ExpansionTile(
+        title: Text(question, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14, color: textDark)),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedAlignment: Alignment.topLeft,
         children: [
-          Expanded(child: Text(question, style: GoogleFonts.inter(fontWeight: FontWeight.w500, color: textDark))),
-          const Icon(Icons.add_rounded, color: textMuted, size: 20),
+          Text(answer, style: GoogleFonts.inter(fontSize: 13, color: textMuted, height: 1.5)),
         ],
       ),
     );

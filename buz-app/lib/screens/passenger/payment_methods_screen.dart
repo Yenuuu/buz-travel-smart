@@ -2,8 +2,87 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 
-class PaymentMethodsScreen extends StatelessWidget {
+class PaymentMethodsScreen extends StatefulWidget {
   const PaymentMethodsScreen({super.key});
+
+  @override
+  State<PaymentMethodsScreen> createState() => _PaymentMethodsScreenState();
+}
+
+class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
+  final List<Map<String, String>> _cards = [
+    {
+      "name": "Sahanma Yenuli",
+      "number": "**** **** **** 4242",
+      "expiry": "12/26",
+      "type": "VISA",
+    }
+  ];
+
+  void _addNewCard() {
+    final nameController = TextEditingController();
+    final numberController = TextEditingController();
+    final expiryController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Add New Card", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 20),
+            _buildInputField("Card Holder Name", nameController, Icons.person_outline),
+            const SizedBox(height: 16),
+            _buildInputField("Card Number", numberController, Icons.credit_card, keyboardType: TextInputType.number),
+            const SizedBox(height: 16),
+            _buildInputField("Expiry (MM/YY)", expiryController, Icons.calendar_today_outlined),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: () {
+                  if (nameController.text.isEmpty || numberController.text.isEmpty) return;
+                  setState(() {
+                    _cards.add({
+                      "name": nameController.text,
+                      "number": "**** **** **** ${numberController.text.substring(numberController.text.length - 4)}",
+                      "expiry": expiryController.text.isEmpty ? "01/29" : expiryController.text,
+                      "type": "MASTERCARD",
+                    });
+                  });
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Card added successfully!"), backgroundColor: successGreen));
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: Text("Save Card", style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputField(String label, TextEditingController controller, IconData icon, {TextInputType? keyboardType}) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: primaryBlue),
+        filled: true,
+        fillColor: surfaceBlue,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +98,7 @@ class PaymentMethodsScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
         ),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -33,19 +112,22 @@ class PaymentMethodsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _buildCreditCard(
-              "Sahanma Yenuli",
-              "**** **** **** 4242",
-              "12/26",
-              Colors.blue.shade800,
-            ),
-            const SizedBox(height: 16),
+            ..._cards.map((c) => Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: _buildCreditCard(
+                c['name']!,
+                c['number']!,
+                c['expiry']!,
+                c['type'] == "VISA" ? Colors.blue.shade800 : Colors.deepPurple.shade700,
+                c['type']!,
+              ),
+            )),
             _buildAddCardButton(),
-            const Spacer(),
+            const SizedBox(height: 48),
             Center(
               child: Column(
                 children: [
-                  Icon(Icons.lock_outline_rounded, color: textMuted, size: 24),
+                  const Icon(Icons.lock_outline_rounded, color: textMuted, size: 24),
                   const SizedBox(height: 8),
                   Text(
                     "Secure payment powered by BuZ Pay",
@@ -54,14 +136,13 @@ class PaymentMethodsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildCreditCard(String name, String number, String expiry, Color color) {
+  Widget _buildCreditCard(String name, String number, String expiry, Color color, String type) {
     return Container(
       width: double.infinity,
       height: 200,
@@ -89,7 +170,7 @@ class PaymentMethodsScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Icon(Icons.credit_card_rounded, color: Colors.white, size: 32),
-              Text("VISA", style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+              Text(type, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
             ],
           ),
           const Spacer(),
@@ -109,15 +190,15 @@ class PaymentMethodsScreen extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("CARD HOLDER", style: GoogleFonts.inter(color: Colors.white70, fontSize: 10)),
-                  Text(name, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const Text("CARD HOLDER", style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("EXPIRES", style: GoogleFonts.inter(color: Colors.white70, fontSize: 10)),
-                  Text(expiry, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const Text("EXPIRES", style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text(expiry, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
               ),
             ],
@@ -137,7 +218,7 @@ class PaymentMethodsScreen extends StatelessWidget {
         border: Border.all(color: primaryBlue.withOpacity(0.1)),
       ),
       child: InkWell(
-        onTap: () {},
+        onTap: _addNewCard,
         borderRadius: BorderRadius.circular(16),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

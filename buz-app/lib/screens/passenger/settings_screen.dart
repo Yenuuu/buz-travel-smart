@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
+import 'legal_content_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,6 +15,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _emailNotifications = false;
   bool _locationUsage = true;
   String _language = "English";
+
+  void _showLanguageSelector() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Select Language", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            _buildLangTile("English"),
+            _buildLangTile("Sinhala (සිංහල)"),
+            _buildLangTile("Tamil (தமிழ்)"),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLangTile(String lang) {
+    return ListTile(
+      title: Text(lang, style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
+      leading: Icon(_language == lang ? Icons.check_circle : Icons.circle_outlined, color: primaryBlue),
+      onTap: () {
+        setState(() => _language = lang);
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Language changed to $lang")));
+      },
+    );
+  }
+
+  void _showLegal(String title, String content) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => LegalContentScreen(title: title, content: content),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _language,
               Icons.language_rounded,
               const Icon(Icons.chevron_right_rounded, color: textMuted),
-              onTap: () {},
+              onTap: _showLanguageSelector,
             ),
             _buildSettingTile(
               "Location Services",
@@ -79,8 +122,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 32),
             _buildSectionHeader("About"),
             const SizedBox(height: 12),
-            _buildSettingTile("Terms of Service", "", Icons.description_outlined, const Icon(Icons.chevron_right_rounded, color: textMuted), onTap: () {}),
-            _buildSettingTile("Privacy Policy", "", Icons.lock_outline_rounded, const Icon(Icons.chevron_right_rounded, color: textMuted), onTap: () {}),
+            _buildSettingTile(
+              "Terms of Service", 
+              "Read our terms and conditions", 
+              Icons.description_outlined, 
+              const Icon(Icons.chevron_right_rounded, color: textMuted), 
+              onTap: () => _showLegal("Terms of Service", "Welcome to BuZ! By using our platform, you agree to our terms... [Full content here]")
+            ),
+            _buildSettingTile(
+              "Privacy Policy", 
+              "How we protect your data", 
+              Icons.lock_outline_rounded, 
+              const Icon(Icons.chevron_right_rounded, color: textMuted), 
+              onTap: () => _showLegal("Privacy Policy", "We value your privacy. We collect location data only during active trips to provide safety features... [Full content here]")
+            ),
             _buildSettingTile("App Version", "v1.0.42", Icons.info_outline_rounded, null),
           ],
         ),

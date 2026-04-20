@@ -1,5 +1,5 @@
 // BuZ Travel Smart — Prisma Schema
-// PostgreSQL datasource
+// SQLite datasource for local testing
 
 generator client {
   provider   = "prisma-client-js"
@@ -8,41 +8,19 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
 // ─────────────────────────────────────────────
-// ENUMS
+// ENUMS (Converted to String for SQLite compatibility)
 // ─────────────────────────────────────────────
 
-enum Role {
-  PASSENGER
-  BUS_OWNER
-  ADMIN
-}
-
-enum BusType {
-  AC
-  NON_AC
-}
-
-enum BusStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum DriverStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum SeatPaymentStatus {
-  PENDING
-  PAID
-}
+// Role: PASSENGER, BUS_OWNER, ADMIN
+// BusType: AC, NON_AC
+// BusStatus: PENDING, APPROVED, REJECTED
+// DriverStatus: PENDING, APPROVED, REJECTED
+// SeatPaymentStatus: PENDING, PAID
 
 // ─────────────────────────────────────────────
 // USER
@@ -54,7 +32,7 @@ model User {
   email        String   @unique
   phone        String
   passwordHash String
-  role         Role     @default(PASSENGER)
+  role         String   @default("PASSENGER")
   createdAt    DateTime @default(now())
 
   // Relations
@@ -98,7 +76,7 @@ model Stop {
 model Fare {
   id          String @id @default(uuid())
   routeId     String
-  route       Route  @relation(fields: [routeId], references: [id])
+  route     Route  @relation(fields: [routeId], references: [id])
   fromStopId  String
   fromStop    Stop   @relation("FareFrom", fields: [fromStopId], references: [id])
   toStopId    String
@@ -116,13 +94,13 @@ model Bus {
   busOwnerId         String
   busOwner           User      @relation("BusOwner", fields: [busOwnerId], references: [id])
   plateNumber        String    @unique
-  type               BusType
+  type               String
   routeId            String
   route              Route     @relation(fields: [routeId], references: [id])
   seatBookingEnabled Boolean   @default(false)
   seatPlanJson       String?   // JSON layout of seats
   timeSlots          String?   // JSON array e.g. ["06:00","09:00","14:00","18:00"]
-  status             BusStatus @default(PENDING)
+  status             String    @default("PENDING")
   createdAt          DateTime  @default(now())
 
   assignments    BusDriverAssignment[]
@@ -144,7 +122,7 @@ model Driver {
   nicImageUrl     String
   licenseImageUrl String
   pinHash         String       // Argon2-hashed 4-digit PIN
-  status          DriverStatus @default(PENDING)
+  status          String       @default("PENDING")
   createdAt       DateTime     @default(now())
 
   assignments  BusDriverAssignment[]
@@ -232,7 +210,7 @@ model SeatBooking {
   timeSlot      String
   fromStopId    String
   toStopId      String
-  paymentStatus SeatPaymentStatus @default(PENDING)
+  paymentStatus String            @default("PENDING")
   createdAt     DateTime          @default(now())
 }
 
@@ -278,3 +256,4 @@ model JourneyHistory {
   feedback      String?  // Optional text feedback
   travelledAt   DateTime @default(now())
 }
+

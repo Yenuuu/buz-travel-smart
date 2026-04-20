@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
+import '../../services/api_service.dart';
 import '../../constants.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,8 +15,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController    = TextEditingController();
   final _passwordController = TextEditingController();
   final _authService        = AuthService();
-  bool _isLoading    = false;
-  bool _obscurePass  = true;
+  final _apiService         = ApiService();
+  
+  bool _isLoading     = false;
+  bool _obscurePass   = true;
+  bool _isDeviceLogin = false; // Toggle between User and Device mode
 
   @override
   void dispose() {
@@ -25,6 +29,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _forgotPassword() {
+    // Only available for User mode
+    if (_isDeviceLogin) return;
+
     final resetEmailController = TextEditingController();
     showDialog(
       context: context,
@@ -73,14 +80,24 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _login() async {
+  Future<void> _handleLogin() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
+        SnackBar(content: Text(_isDeviceLogin ? 'Please enter Bus ID and Password' : 'Please fill all fields')),
       );
       return;
     }
+
     setState(() => _isLoading = true);
+
+    if (_isDeviceLogin) {
+      await _executeDeviceLogin();
+    } else {
+      await _executeUserLogin();
+    }
+  }
+
+  Future<void> _executeUserLogin() async {
     try {
       await _authService.login(
         _emailController.text.trim(),
@@ -99,6 +116,39 @@ class _LoginScreenState extends State<LoginScreen> {
         } else {
           Navigator.pushReplacementNamed(context, '/login');
         }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: sosRed),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _executeDeviceLogin() async {
+    try {
+      final response = await _apiService.post(
+        '/api/driver/bus-login',
+        {
+          'busId': _emailController.text.trim(),
+          'password': _passwordController.text,
+        },
+        ignoreToken: true,
+      );
+
+      if (!mounted) return;
+
+      if (response != null && response['busInfo'] != null) {
+        Navigator.pushReplacementNamed(
+          context, 
+          '/driver-select',
+          arguments: {
+            'busInfo': response['busInfo'],
+            'busSessionToken': response['busSessionToken']
+          }
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -130,7 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // ── Heading ───────────────────────────────────────────────
               Text(
-                'Welcome Back',
+                _isDeviceLogin ? 'Device Access' : 'Welcome Back',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
                   fontSize: 30,
@@ -141,34 +191,38 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Sign in to continue',
+                _isDeviceLogin ? 'Connect your bus terminal' : 'Sign in to continue',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   color: textMuted,
                 ),
               ),
-              const SizedBox(height: 36),
+              const SizedBox(height: 32),
 
               // ── White card form ───────────────────────────────────────
               Container(
                 decoration: BoxDecoration(
                   color: bgWhite,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Email / Phone field
-                    Text('EMAIL OR PHONE',
+                    // ── Mode Switcher ──
+                    _buildModeSwitcher(),
+                    const SizedBox(height: 28),
+
+                    // Email / Phone / Plate Number field
+                    Text(_isDeviceLogin ? 'BUS PLATE NUMBER' : 'EMAIL OR PHONE',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -178,9 +232,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     _buildTextField(
                       controller: _emailController,
-                      hint: 'Enter your email or phone',
-                      prefixIcon: Icons.person_outline_rounded,
-                      keyboardType: TextInputType.emailAddress,
+                      hint: _isDeviceLogin ? 'e.g. NB-1234' : 'Enter your email or phone',
+                      prefixIcon: _isDeviceLogin ? Icons.directions_bus_filled_outlined : Icons.person_outline_rounded,
+                      keyboardType: _isDeviceLogin ? TextInputType.text : TextInputType.emailAddress,
                     ),
 
                     const SizedBox(height: 20),
@@ -189,22 +243,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('PASSWORD',
+                        Text(_isDeviceLogin ? 'DEVICE PASSWORD' : 'PASSWORD',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: textMuted,
                             letterSpacing: 1.2,
                           )),
-                        GestureDetector(
-                          onTap: _forgotPassword,
-                          child: Text('Forgot Password?',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: primaryBlue,
-                              fontWeight: FontWeight.w600,
-                            )),
-                        ),
+                        if (!_isDeviceLogin)
+                          GestureDetector(
+                            onTap: _forgotPassword,
+                            child: Text('Forgot Password?',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: primaryBlue,
+                                fontWeight: FontWeight.w600,
+                              )),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -217,15 +272,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         onTap: () => setState(() => _obscurePass = !_obscurePass),
                         child: Icon(
                           _obscurePass
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
+                               ? Icons.visibility_off_outlined
+                               : Icons.visibility_outlined,
                           color: textMuted,
                           size: 20,
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 32),
 
                     // Login button
                     Container(
@@ -234,9 +289,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         gradient: primaryGradient,
                         borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primaryBlue.withOpacity(0.2),
+                            blurRadius: 12,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                       child: ElevatedButton(
-                        onPressed: _isLoading ? null : _login,
+                        onPressed: _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
@@ -255,7 +317,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               )
                             : Text(
-                                'Login',
+                                _isDeviceLogin ? 'Unlock Device' : 'Login',
                                 style: GoogleFonts.poppins(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -267,48 +329,115 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 32),
 
-              // ── Sign up footer ────────────────────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text("Don't have an account?",
-                    style: GoogleFonts.inter(color: textMuted, fontSize: 14)),
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, '/register'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.only(left: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              // ── Sign up footer (only for User mode) ──
+              if (!_isDeviceLogin)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text("Don't have an account?",
+                      style: GoogleFonts.inter(color: textMuted, fontSize: 14)),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pushReplacementNamed(context, '/register'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.only(left: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text('Sign up',
+                        style: GoogleFonts.inter(
+                          color: primaryBlue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        )),
                     ),
-                    child: Text('Sign up',
-                      style: GoogleFonts.inter(
-                        color: primaryBlue,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      )),
+                  ],
+                )
+              else
+                Center(
+                  child: Text(
+                    "Note: Device credentials are provided by the Bus Owner.",
+                    style: GoogleFonts.inter(color: textMuted, fontSize: 12, fontStyle: FontStyle.italic),
+                  ),
+                ),
+
+              const SizedBox(height: 48),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeSwitcher() {
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: bgSurface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Stack(
+        children: [
+          // ── Sliding Pill Indicator ──
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOutBack,
+            alignment: _isDeviceLogin ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.38, // Approximate half-width minus padding
+              margin: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: bgWhite,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
-
-              const SizedBox(height: 16),
-
-              // ── Bus Device Login (subtle) ──────────────────────────────
-              Center(
-                child: TextButton.icon(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/driver-login'),
-                  icon: const Icon(Icons.directions_bus_rounded,
-                    size: 16, color: textMuted),
-                  label: Text('Bus Device Login',
-                    style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
-                ),
+            ),
+          ),
+          
+          // ── Clickable Labels ──
+          Row(
+            children: [
+              _buildSwitchTab(
+                label: 'Passenger / Admin', 
+                isActive: !_isDeviceLogin, 
+                onTap: () => setState(() => _isDeviceLogin = false)
               ),
-
-              const SizedBox(height: 24),
+              _buildSwitchTab(
+                label: 'Bus Device', 
+                isActive: _isDeviceLogin, 
+                onTap: () => setState(() => _isDeviceLogin = true)
+              ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSwitchTab({required String label, required bool isActive, required VoidCallback onTap}) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          alignment: Alignment.center,
+          color: Colors.transparent, // Background handled by stack
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 300),
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              color: isActive ? primaryBlue : textMuted,
+            ),
+            child: Text(label),
           ),
         ),
       ),
@@ -354,9 +483,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Mini BuZ pin logo for the login screen
-// ─────────────────────────────────────────────────────────────────────────────
 class _BuZMiniPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

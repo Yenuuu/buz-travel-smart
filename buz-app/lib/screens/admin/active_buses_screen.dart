@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class ActiveBusesScreen extends StatefulWidget {
   const ActiveBusesScreen({super.key});
@@ -47,19 +48,19 @@ class _ActiveBusesScreenState extends State<ActiveBusesScreen> with SingleTicker
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: Text('Active Buses', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.bold)),
-        backgroundColor: bgWhite,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: textDark),
+      appBar: PortalAppBar(
+        title: 'Active Buses',
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Row(
               children: [
-                ScaleTransition(scale: _pulseController.drive(Tween(begin: 0.8, end: 1.2)), child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: primaryBlue, shape: BoxShape.circle))),
+                ScaleTransition(
+                  scale: _pulseController.drive(Tween(begin: 0.8, end: 1.2)),
+                  child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                ),
                 const SizedBox(width: 6),
-                Text('LIVE', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: primaryBlue)),
+                Text('LIVE', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
               ],
             ),
           )

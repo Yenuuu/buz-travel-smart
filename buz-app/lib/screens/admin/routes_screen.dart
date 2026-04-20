@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class RoutesScreen extends StatefulWidget {
   const RoutesScreen({super.key});
@@ -152,12 +153,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: Text('Routes & Fares', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.bold)),
-        backgroundColor: bgWhite,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: textDark),
-      ),
+      appBar: PortalAppBar(title: 'Routes & Fares'),
       body: _isLoading ? const Center(child: CircularProgressIndicator()) : ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _routes.length,

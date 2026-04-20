@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class ComplaintsScreen extends StatefulWidget {
   const ComplaintsScreen({super.key});
@@ -36,12 +37,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: Text('Complaints', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.bold)),
-        backgroundColor: bgWhite,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: textDark),
-      ),
+      appBar: PortalAppBar(title: 'Complaints'),
       body: _isLoading ? const Center(child: CircularProgressIndicator()) : _complaints.isEmpty
         ? _buildEmptyState()
         : RefreshIndicator(

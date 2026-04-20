@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -55,22 +56,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 
     return Scaffold(
       backgroundColor: bgSurface,
-      appBar: AppBar(
-        title: Text("My Dashboard", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
-        backgroundColor: bgWhite,
-        foregroundColor: textDark,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: () async {
-               await _auth.logout();
-               if (mounted) Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-        ],
-      ),
+      appBar: PortalAppBar(title: 'Owner Dashboard'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

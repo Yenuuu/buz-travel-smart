@@ -111,6 +111,22 @@ async function main() {
   });
   console.log(`  ✓ Owner: ${owner.email}`);
 
+  // ── 2b. Dummy PASSENGER user ──────────────────────────────────────────────────
+  console.log('Creating demo passenger...');
+  const passengerPasswordHash = await argon2.hash('pass1234');
+  const passenger = await prisma.user.upsert({
+    where: { email: 'passenger@buz.lk' },
+    update: {},
+    create: {
+      name: 'John Doe',
+      email: 'passenger@buz.lk',
+      phone: '0777123456',
+      passwordHash: passengerPasswordHash,
+      role: 'PASSENGER',
+    },
+  });
+  console.log(`  ✓ Passenger: ${passenger.email}`);
+
   // ── 3. Route 100 ─────────────────────────────────────────────────────────────
   console.log('\nCreating Route 100...');
   const route100 = await prisma.route.upsert({
@@ -272,9 +288,9 @@ async function main() {
   console.log('  ✓ Suresh Silva → Bus NB-5678 (Route 101)');
 
   console.log('\n✅ Seed complete!');
-  console.log('\nDemo credentials:');
   console.log('  Admin:      admin@buz.lk / admin123');
   console.log('  Bus Owner:  owner@buz.lk / owner123');
+  console.log('  Passenger:  passenger@buz.lk / pass1234');
   console.log('  Bus A device password: bus123');
   console.log('  Bus B device password: bus456');
   console.log('  Driver Kamal PIN: 1234');

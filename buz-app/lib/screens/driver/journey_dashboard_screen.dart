@@ -6,6 +6,7 @@ import 'package:flutter_background_service/flutter_background_service.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../constants.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class JourneyDashboardScreen extends StatefulWidget {
   const JourneyDashboardScreen({super.key});
@@ -164,37 +165,27 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
     return Scaffold(
       backgroundColor: bgSurface,
-      appBar: AppBar(
-        title: Text("Journey Dashboard", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
-        backgroundColor: bgWhite,
-        foregroundColor: textDark,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: () async {
-              if (_isActive) {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text("Active Journey"),
-                    content: const Text("You are currently in an active journey. Logging out will stop tracking. Continue?"),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Logout", style: TextStyle(color: sosRed))),
-                    ],
-                  ),
-                );
-                if (confirm != true) return;
-                await _endJourney();
-              }
-              await _auth.logout();
-              if (mounted) Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-        ],
+      appBar: PortalAppBar(
+        title: "Journey Dashboard",
+        onLogout: () async {
+          if (_isActive) {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text("Active Journey"),
+                content: const Text("You are currently in an active journey. Logging out will stop tracking. Continue?"),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Logout", style: TextStyle(color: sosRed))),
+                ],
+              ),
+            );
+            if (confirm != true) return;
+            await _endJourney();
+          }
+          await _auth.logout();
+          if (mounted) Navigator.pushReplacementNamed(context, '/login');
+        },
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -51,26 +52,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-  void _logout() async {
-    await _auth.logout();
-    if (mounted) Navigator.pushReplacementNamed(context, '/login');
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: Text('BuZ Admin Panel', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: primaryBlue,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: _logout,
-          ),
-        ],
-      ),
+      appBar: PortalAppBar(title: 'Admin Panel'),
       body: RefreshIndicator(
         onRefresh: _fetchStats,
         color: primaryBlue,

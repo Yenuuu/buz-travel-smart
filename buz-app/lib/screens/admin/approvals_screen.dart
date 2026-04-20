@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class ApprovalsScreen extends StatefulWidget {
   const ApprovalsScreen({super.key});
@@ -117,15 +118,12 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       length: 2,
       child: Scaffold(
         backgroundColor: surfaceBlue,
-        appBar: AppBar(
-          title: Text('Approvals', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.bold)),
-          backgroundColor: bgWhite,
-          elevation: 0,
-          iconTheme: const IconThemeData(color: textDark),
+        appBar: PortalAppBar(
+          title: 'Approvals',
           bottom: TabBar(
-            labelColor: primaryBlue,
-            unselectedLabelColor: textMuted,
-            indicatorColor: primaryBlue,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white.withOpacity(0.7),
+            indicatorColor: Colors.white,
             labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold),
             tabs: const [Tab(text: 'Buses'), Tab(text: 'Drivers')],
           ),

@@ -11,6 +11,8 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
+enum AuthMode { passenger, admin, device }
+
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController    = TextEditingController();
   final _passwordController = TextEditingController();
@@ -19,7 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   
   bool _isLoading     = false;
   bool _obscurePass   = true;
-  bool _isDeviceLogin = false; // Toggle between User and Device mode
+  AuthMode _authMode  = AuthMode.passenger;
 
   @override
   void dispose() {
@@ -29,8 +31,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _forgotPassword() {
-    // Only available for User mode
-    if (_isDeviceLogin) return;
+    // Only available for User modes
+    if (_authMode == AuthMode.device) return;
 
     final resetEmailController = TextEditingController();
     showDialog(
@@ -82,15 +84,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
+      String errorMsg = 'Please fill all fields';
+      if (_authMode == AuthMode.device) errorMsg = 'Please enter Bus ID and Password';
+      
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_isDeviceLogin ? 'Please enter Bus ID and Password' : 'Please fill all fields')),
+        SnackBar(content: Text(errorMsg)),
       );
       return;
     }
 
     setState(() => _isLoading = true);
 
-    if (_isDeviceLogin) {
+    if (_authMode == AuthMode.device) {
       await _executeDeviceLogin();
     } else {
       await _executeUserLogin();
@@ -179,23 +184,33 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 28),
 
               // ── Heading ───────────────────────────────────────────────
-              Text(
-                _isDeviceLogin ? 'Device Access' : 'Welcome Back',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  color: textDark,
-                  height: 1.1,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _isDeviceLogin ? 'Connect your bus terminal' : 'Sign in to continue',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  color: textMuted,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: Column(
+                  key: ValueKey(_authMode),
+                  children: [
+                    Text(
+                      _authMode == AuthMode.passenger ? 'Welcome Back' : 
+                      (_authMode == AuthMode.admin ? 'Management' : 'Device Access'),
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: textDark,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _authMode == AuthMode.passenger ? 'Sign in to continue' :
+                      (_authMode == AuthMode.admin ? 'Admin & Owner Dashboard' : 'Connect your bus terminal'),
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        color: textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 32),
@@ -217,12 +232,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── Mode Switcher ──
+                    // ── 3-Way Mode Switcher ──
                     _buildModeSwitcher(),
                     const SizedBox(height: 28),
 
                     // Email / Phone / Plate Number field
-                    Text(_isDeviceLogin ? 'BUS PLATE NUMBER' : 'EMAIL OR PHONE',
+                    Text(_authMode == AuthMode.device ? 'BUS PLATE NUMBER' : 'EMAIL OR PHONE',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -232,9 +247,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     _buildTextField(
                       controller: _emailController,
-                      hint: _isDeviceLogin ? 'e.g. NB-1234' : 'Enter your email or phone',
-                      prefixIcon: _isDeviceLogin ? Icons.directions_bus_filled_outlined : Icons.person_outline_rounded,
-                      keyboardType: _isDeviceLogin ? TextInputType.text : TextInputType.emailAddress,
+                      hint: _authMode == AuthMode.device ? 'e.g. NB-1234' : 
+                            (_authMode == AuthMode.passenger ? 'Enter your email or phone' : 'admin@buz.lk'),
+                      prefixIcon: _authMode == AuthMode.device ? Icons.directions_bus_filled_outlined : Icons.person_outline_rounded,
+                      keyboardType: _authMode == AuthMode.device ? TextInputType.text : TextInputType.emailAddress,
                     ),
 
                     const SizedBox(height: 20),
@@ -243,14 +259,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_isDeviceLogin ? 'DEVICE PASSWORD' : 'PASSWORD',
+                        Text(_authMode == AuthMode.device ? 'DEVICE PASSWORD' : 'PASSWORD',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: textMuted,
                             letterSpacing: 1.2,
                           )),
-                        if (!_isDeviceLogin)
+                        if (_authMode != AuthMode.device)
                           GestureDetector(
                             onTap: _forgotPassword,
                             child: Text('Forgot Password?',
@@ -317,7 +333,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               )
                             : Text(
-                                _isDeviceLogin ? 'Unlock Device' : 'Login',
+                                _authMode == AuthMode.device ? 'Unlock Device' : 'Login',
                                 style: GoogleFonts.poppins(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -331,8 +347,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 32),
 
-              // ── Sign up footer (only for User mode) ──
-              if (!_isDeviceLogin)
+              // ── Sign up footer (only for Passenger mode) ──
+              if (_authMode == AuthMode.passenger)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -358,7 +374,9 @@ class _LoginScreenState extends State<LoginScreen> {
               else
                 Center(
                   child: Text(
-                    "Note: Device credentials are provided by the Bus Owner.",
+                    _authMode == AuthMode.device 
+                      ? "Note: Device credentials provided by Bus Owner."
+                      : "Restricted to authorized personnel only.",
                     style: GoogleFonts.inter(color: textMuted, fontSize: 12, fontStyle: FontStyle.italic),
                   ),
                 ),
@@ -378,46 +396,58 @@ class _LoginScreenState extends State<LoginScreen> {
         color: bgSurface,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Stack(
-        children: [
-          // ── Sliding Pill Indicator ──
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOutBack,
-            alignment: _isDeviceLogin ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: MediaQuery.of(context).size.width * 0.38, // Approximate half-width minus padding
-              margin: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: bgWhite,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / 3;
+          return Stack(
+            children: [
+              // ── Sliding Pill Indicator ──
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeInOutBack,
+                left: _authMode == AuthMode.passenger ? 4 :
+                      (_authMode == AuthMode.admin ? segmentWidth : segmentWidth * 2 - 4),
+                top: 4,
+                bottom: 4,
+                child: Container(
+                  width: segmentWidth,
+                  decoration: BoxDecoration(
+                    color: bgWhite,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              
+              // ── Clickable Labels ──
+              Row(
+                children: [
+                  _buildSwitchTab(
+                    label: 'Passenger', 
+                    isActive: _authMode == AuthMode.passenger, 
+                    onTap: () => setState(() => _authMode = AuthMode.passenger)
+                  ),
+                  _buildSwitchTab(
+                    label: 'Admin / Owner', 
+                    isActive: _authMode == AuthMode.admin, 
+                    onTap: () => setState(() => _authMode = AuthMode.admin)
+                  ),
+                  _buildSwitchTab(
+                    label: 'Bus Device', 
+                    isActive: _authMode == AuthMode.device, 
+                    onTap: () => setState(() => _authMode = AuthMode.device)
                   ),
                 ],
               ),
-            ),
-          ),
-          
-          // ── Clickable Labels ──
-          Row(
-            children: [
-              _buildSwitchTab(
-                label: 'Passenger / Admin', 
-                isActive: !_isDeviceLogin, 
-                onTap: () => setState(() => _isDeviceLogin = false)
-              ),
-              _buildSwitchTab(
-                label: 'Bus Device', 
-                isActive: _isDeviceLogin, 
-                onTap: () => setState(() => _isDeviceLogin = true)
-              ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -429,15 +459,15 @@ class _LoginScreenState extends State<LoginScreen> {
         behavior: HitTestBehavior.opaque,
         child: Container(
           alignment: Alignment.center,
-          color: Colors.transparent, // Background handled by stack
+          color: Colors.transparent,
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 300),
             style: GoogleFonts.inter(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
               color: isActive ? primaryBlue : textMuted,
             ),
-            child: Text(label),
+            child: Text(label, textAlign: TextAlign.center),
           ),
         ),
       ),
@@ -482,6 +512,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
+
 
 class _BuZMiniPin extends StatelessWidget {
   @override

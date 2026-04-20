@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../constants.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class DriverSelectScreen extends StatefulWidget {
   const DriverSelectScreen({super.key});
@@ -76,17 +77,7 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
 
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: const Text('Select Driver'),
-        backgroundColor: primaryBlue,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => Navigator.pushReplacementNamed(context, '/driver-login'),
-          ),
-        ],
-      ),
+      appBar: PortalAppBar(title: 'Select Driver'),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(

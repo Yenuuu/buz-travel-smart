@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class RegisterDriverScreen extends StatefulWidget {
   const RegisterDriverScreen({super.key});
@@ -73,13 +74,7 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgSurface,
-      appBar: AppBar(
-        title: Text("Register Driver", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
-        backgroundColor: bgWhite,
-        foregroundColor: textDark,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: PortalAppBar(title: "Register Driver"),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

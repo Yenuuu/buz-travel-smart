@@ -35,3 +35,4 @@ buz-backend/TEST-RESULTS.md
 buz-backend/test-api.js
 buz-backend/prisma/*.db
 buz-backend/prisma/*.db-journal
+buz-backend/dev.db

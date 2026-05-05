@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
-import '../../services/auth_service.dart';
 import '../../widgets/portal_app_bar.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -14,7 +13,6 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final ApiService _api = ApiService();
-  final AuthService _auth = AuthService();
 
   int _pendingBuses = 0;
   int _pendingDrivers = 0;
@@ -52,7 +50,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -67,9 +64,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('System Overview', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: textDark)),
+              Text('System Overview',
+                  style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 16),
-              
+
               // ── Stats Grid ──────────────────────────────────────────────
               GridView.count(
                 shrinkWrap: true,
@@ -79,17 +80,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.3,
                 children: [
-                  _buildStatCard('Pending Buses', _pendingBuses, Icons.directions_bus),
-                  _buildStatCard('Pending Drivers', _pendingDrivers, Icons.person_add),
-                  _buildStatCard('Active Trips', _activeTrips, Icons.local_activity),
+                  _buildStatCard(
+                      'Pending Buses', _pendingBuses, Icons.directions_bus),
+                  _buildStatCard(
+                      'Pending Drivers', _pendingDrivers, Icons.person_add),
+                  _buildStatCard(
+                      'Active Trips', _activeTrips, Icons.local_activity),
                   _buildStatCard('Total Routes', _totalRoutes, Icons.alt_route),
                 ],
               ),
-              
+
               const SizedBox(height: 32),
-              Text('Management', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: textDark)),
+              Text('Management',
+                  style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 16),
-              
+
               // ── Navigation Buttons ──────────────────────────────────────
               _buildNavButton(
                 title: 'Approvals',
@@ -128,25 +136,44 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       decoration: BoxDecoration(
         color: bgWhite,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, color: primaryBlue, size: 24),
           const SizedBox(height: 8),
-          _isLoading 
-            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-            : Text(count.toString(), style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: textDark)),
-          Text(title, textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+          _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(count.toString(),
+                  style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
         ],
       ),
     );
   }
 
-  Widget _buildNavButton({required String title, required String subtitle, required IconData icon, required String route}) {
+  Widget _buildNavButton(
+      {required String title,
+      required String subtitle,
+      required IconData icon,
+      required String route}) {
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, route).then((_) => _fetchStats()),
+      onTap: () =>
+          Navigator.pushNamed(context, route).then((_) => _fetchStats()),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
@@ -154,13 +181,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           color: bgWhite,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: primaryBlue.withOpacity(0.1)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2))
+          ],
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                  color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
               child: Icon(icon, color: primaryBlue, size: 20),
             ),
             const SizedBox(width: 16),
@@ -168,8 +201,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: textDark)),
-                  Text(subtitle, style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                  Text(title,
+                      style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: textDark)),
+                  Text(subtitle,
+                      style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
                 ],
               ),
             ),

@@ -33,9 +33,17 @@ function registerTrackingHandlers(io) {
     // ── location ───────────────────────────────────────────────────────────────
     // Client: { tripSessionId, latitude, longitude, speed, timestamp }
     socket.on('location', async (data) => {
-      const { tripSessionId, latitude, longitude, speed, timestamp } = data;
+      const { tripSessionId, timestamp } = data;
+      const latitude = Number(data.latitude);
+      const longitude = Number(data.longitude);
+      const speed = data.speed == null ? 0 : Number(data.speed);
+      const normalizedSpeed = Number.isFinite(speed) ? speed : 0;
 
-      if (!tripSessionId || latitude == null || longitude == null) return;
+      if (
+        !tripSessionId ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude)
+      ) return;
 
       try {
         // Validate: TripSession exists and is active
@@ -54,19 +62,27 @@ function registerTrackingHandlers(io) {
           data: {
             currentLatitude: latitude,
             currentLongitude: longitude,
-            currentSpeedKmh: speed ?? 0,
+            currentSpeedKmh: normalizedSpeed,
           },
         });
 
-        // Broadcast to all clients subscribed to this trip room
-        io.to(`trip-${tripSessionId}`).emit('location_update', {
+        const payload = {
           type: 'location',
           tripSessionId,
           latitude,
           longitude,
-          speedKmh: speed ?? 0,
+          lat: latitude,
+          lng: longitude,
+          currentLatitude: latitude,
+          currentLongitude: longitude,
+          speed: normalizedSpeed,
+          speedKmh: normalizedSpeed,
           timestamp: timestamp ?? new Date().toISOString(),
-        });
+        };
+
+        // Broadcast to all clients subscribed to this trip room
+        io.to(`trip-${tripSessionId}`).emit('location_update', payload);
+        io.to(`trip-${tripSessionId}`).emit('location', payload);
 
       } catch (err) {
         console.error(`[socket:location] Error for trip ${tripSessionId}:`, err.message);

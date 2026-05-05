@@ -19,7 +19,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
   String? _fromStopId;
   String? _toStopId;
   String _fromStopName = 'From';
-  String _toStopName   = 'To';
+  String _toStopName = 'To';
 
   List<dynamic> _buses = [];
   bool _isLoading = true;
@@ -32,10 +32,10 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
       final args =
           ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null) {
-        _fromStopId   = args['fromStopId'];
-        _toStopId     = args['toStopId'];
+        _fromStopId = args['fromStopId'];
+        _toStopId = args['toStopId'];
         _fromStopName = args['fromStopName'] ?? 'From';
-        _toStopName   = args['toStopName'] ?? 'To';
+        _toStopName = args['toStopName'] ?? 'To';
         _fetchBuses();
       }
     }
@@ -51,7 +51,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
           .get('/api/search/buses?fromStopId=$_fromStopId&toStopId=$_toStopId');
       if (mounted) {
         setState(() {
-          _buses     = results is List ? results : [];
+          _buses = results is List ? results : [];
           _isLoading = false;
         });
       }
@@ -59,7 +59,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
       if (mounted) {
         setState(() {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
-          _isLoading    = false;
+          _isLoading = false;
         });
       }
     }
@@ -91,8 +91,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                               onRefresh: _fetchBuses,
                               color: primaryBlue,
                               child: ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(
-                                    16, 8, 16, 24),
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 8, 16, 24),
                                 itemCount: _buses.length,
                                 itemBuilder: (context, i) =>
                                     _buildBusCard(_buses[i]),
@@ -137,9 +137,9 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                       fontWeight: FontWeight.w700,
                       color: textDark,
                     )),
-                Text('${_buses.length} bus${_buses.length != 1 ? 'es' : ''} found',
-                    style:
-                        GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                Text(
+                    '${_buses.length} bus${_buses.length != 1 ? 'es' : ''} found',
+                    style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
               ],
             ),
           ),
@@ -167,8 +167,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
       color: bgWhite,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           gradient: primaryGradient,
           borderRadius: BorderRadius.circular(14),
@@ -235,8 +234,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                 color: sosRed.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child:
-                  Icon(Icons.error_outline_rounded, size: 36, color: sosRed),
+              child: Icon(Icons.error_outline_rounded, size: 36, color: sosRed),
             ),
             const SizedBox(height: 16),
             Text('Could not load buses',
@@ -246,8 +244,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                     color: textDark)),
             const SizedBox(height: 8),
             Text(_errorMessage ?? '',
-                style: GoogleFonts.inter(
-                    fontSize: 13, color: textMuted),
+                style: GoogleFonts.inter(fontSize: 13, color: textMuted),
                 textAlign: TextAlign.center),
             const SizedBox(height: 20),
             ElevatedButton.icon(
@@ -306,13 +303,13 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
   }
 
   Widget _buildBusCard(Map<String, dynamic> bus) {
-    final bool hasActiveTrip    = bus['tripSessionId'] != null;
-    final bool seatBookingEnabled    = bus['seatBookingEnabled'] == true;
+    final bool hasActiveTrip = bus['tripSessionId'] != null;
+    final bool seatBookingEnabled = bus['seatBookingEnabled'] == true;
     final bool seatDisclaimerRequired = bus['seatDisclaimerRequired'] == true;
-    final int? estimatedSeatsLeft    = bus['estimatedSeatsLeft'] as int?;
+    final int? estimatedSeatsLeft = bus['estimatedSeatsLeft'] as int?;
     final String busType = bus['type'] ?? 'NON_AC';
-    final bool isAC      = busType == 'AC';
-    final double fare    = (bus['fare'] as num?)?.toDouble() ?? 0.0;
+    final bool isAC = busType == 'AC';
+    final double fare = (bus['fare'] as num?)?.toDouble() ?? 0.0;
 
     int etaMins = 0;
     if (hasActiveTrip &&
@@ -381,8 +378,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                             color: textDark,
                           )),
                       Text(bus['routeName'] ?? '',
-                          style: GoogleFonts.inter(
-                              fontSize: 12, color: textMuted),
+                          style:
+                              GoogleFonts.inter(fontSize: 12, color: textMuted),
                           overflow: TextOverflow.ellipsis),
                     ],
                   ),
@@ -400,9 +397,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   child: Text(isAC ? '❄️ AC' : 'Non-AC',
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: isAC
-                            ? const Color(0xFF0369A1)
-                            : textMuted,
+                        color: isAC ? const Color(0xFF0369A1) : textMuted,
                         fontWeight: FontWeight.w600,
                       )),
                 ),
@@ -432,8 +427,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                 const Spacer(),
                 // Active status chip
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: hasActiveTrip
                         ? successGreen.withOpacity(0.1)
@@ -487,8 +482,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   if (seatDisclaimerRequired) ...[
                     const SizedBox(width: 6),
                     Text('(estimate)',
-                        style: GoogleFonts.inter(
-                            fontSize: 11, color: textMuted)),
+                        style:
+                            GoogleFonts.inter(fontSize: 11, color: textMuted)),
                   ],
                 ],
               ),
@@ -504,33 +499,21 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   child: ElevatedButton(
                     onPressed: hasActiveTrip
                         ? () {
-                            Navigator.pushNamed(
-                                context, '/live-tracking',
+                            Navigator.pushNamed(context, '/live-tracking',
                                 arguments: {
                                   'tripSessionId': bus['tripSessionId'],
                                   'busPlate': bus['plateNumber'],
                                   'routeName': bus['routeName'],
                                   'fromStop': {
-                                    'name': _fromStopName,
-                                    'lat': (ModalRoute.of(context)
-                                                ?.settings.arguments
-                                            as Map?)?['fromStopLat'] ??
-                                        0.0,
-                                    'lng': (ModalRoute.of(context)
-                                                ?.settings.arguments
-                                            as Map?)?['fromStopLng'] ??
-                                        0.0,
+                                    'name':
+                                        bus['fromStopName'] ?? _fromStopName,
+                                    'lat': bus['fromStopLat'] ?? 0.0,
+                                    'lng': bus['fromStopLng'] ?? 0.0,
                                   },
                                   'toStop': {
-                                    'name': _toStopName,
-                                    'lat': (ModalRoute.of(context)
-                                                ?.settings.arguments
-                                            as Map?)?['toStopLat'] ??
-                                        0.0,
-                                    'lng': (ModalRoute.of(context)
-                                                ?.settings.arguments
-                                            as Map?)?['toStopLng'] ??
-                                        0.0,
+                                    'name': bus['toStopName'] ?? _toStopName,
+                                    'lat': bus['toStopLat'] ?? 0.0,
+                                    'lng': bus['toStopLng'] ?? 0.0,
                                   },
                                   'fare': fare,
                                   'isBoardingConfirmed': false,
@@ -556,13 +539,15 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                           children: [
                             Icon(Icons.near_me_rounded,
                                 size: 16,
-                                color: hasActiveTrip ? Colors.white : textMuted),
+                                color:
+                                    hasActiveTrip ? Colors.white : textMuted),
                             const SizedBox(width: 8),
                             Text('TRACK',
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
-                                  color: hasActiveTrip ? Colors.white : textMuted,
+                                  color:
+                                      hasActiveTrip ? Colors.white : textMuted,
                                 )),
                           ],
                         ),
@@ -576,14 +561,14 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: seatBookingEnabled
                         ? () {
-                            Navigator.pushNamed(
-                                context, '/seat-booking',
+                            Navigator.pushNamed(context, '/seat-booking',
                                 arguments: {
                                   'busId': bus['busId'],
                                   'busPlate': bus['plateNumber'],
                                   'routeName': bus['routeName'],
-                                  'fromStopId': _fromStopId,
-                                  'toStopId': _toStopId,
+                                  'fromStopId':
+                                      bus['fromStopId'] ?? _fromStopId,
+                                  'toStopId': bus['toStopId'] ?? _toStopId,
                                   'fare': fare,
                                 });
                           }
@@ -596,21 +581,16 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                       ),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
-                      padding:
-                          const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     icon: Icon(Icons.event_seat_rounded,
                         size: 16,
-                        color: seatBookingEnabled
-                            ? primaryBlue
-                            : Colors.grey),
+                        color: seatBookingEnabled ? primaryBlue : Colors.grey),
                     label: Text('BOOK SEAT',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: seatBookingEnabled
-                              ? primaryBlue
-                              : Colors.grey,
+                          color: seatBookingEnabled ? primaryBlue : Colors.grey,
                         )),
                   ),
                 ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
-import '../../services/auth_service.dart';
 import '../../widgets/portal_app_bar.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
@@ -14,7 +13,6 @@ class OwnerHomeScreen extends StatefulWidget {
 
 class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   final ApiService _apiService = ApiService();
-  final AuthService _auth = AuthService();
   List _buses = [];
   List _drivers = [];
   bool _isLoading = true;
@@ -36,7 +34,8 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
         setState(() => _isLoading = false);
       }
     }
@@ -44,15 +43,19 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'APPROVED': return successGreen;
-      case 'REJECTED': return sosRed;
-      default: return Colors.grey;
+      case 'APPROVED':
+        return successGreen;
+      case 'REJECTED':
+        return sosRed;
+      default:
+        return Colors.grey;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_isLoading)
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
       backgroundColor: bgSurface,
@@ -66,38 +69,42 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             const SizedBox(height: 8),
             ..._buses.map((bus) => _buildBusCard(bus)).toList(),
             if (_buses.isEmpty) const Text("No buses registered yet."),
-            
             const SizedBox(height: 24),
             _buildSectionHeader("My Drivers"),
             const SizedBox(height: 8),
             ..._drivers.map((driver) => _buildDriverCard(driver)).toList(),
             if (_drivers.isEmpty) const Text("No drivers registered yet."),
-            
             const SizedBox(height: 32),
             _buildActionButton("Register New Bus", Icons.bus_alert, () {
-               Navigator.pushNamed(context, '/register-bus').then((_) => _fetchData());
+              Navigator.pushNamed(context, '/register-bus')
+                  .then((_) => _fetchData());
             }),
             const SizedBox(height: 12),
             _buildActionButton("Register New Driver", Icons.person_add, () {
-               Navigator.pushNamed(context, '/register-driver').then((_) => _fetchData());
+              Navigator.pushNamed(context, '/register-driver')
+                  .then((_) => _fetchData());
             }),
-            
             const SizedBox(height: 48),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB), // Amber 50
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFEF3C7)) // Amber 100
-              ),
+                  color: const Color(0xFFFFFBEB), // Amber 50
+                  borderRadius: BorderRadius.circular(16),
+                  border:
+                      Border.all(color: const Color(0xFFFEF3C7)) // Amber 100
+                  ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 20),
+                  const Icon(Icons.info_outline_rounded,
+                      color: Color(0xFFD97706), size: 20),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       "For any modifications to approved records, please contact BuZ administration.",
-                      style: GoogleFonts.inter(color: const Color(0xFF92400E), fontSize: 13, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.inter(
+                          color: const Color(0xFF92400E),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500),
                     ),
                   )
                 ],
@@ -112,7 +119,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 4),
-      child: Text(title, style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, color: textDark)),
+      child: Text(title,
+          style: GoogleFonts.poppins(
+              fontSize: 18, fontWeight: FontWeight.w800, color: textDark)),
     );
   }
 
@@ -123,28 +132,37 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         color: bgWhite,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
-          child: const Icon(Icons.directions_bus_rounded, color: primaryBlue, size: 20),
+          decoration: BoxDecoration(
+              color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
+          child: const Icon(Icons.directions_bus_rounded,
+              color: primaryBlue, size: 20),
         ),
-        title: Text(bus['plateNumber'], style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
-        subtitle: Text(bus['route']?['name'] ?? "Route N/A", style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
+        title: Text(bus['plateNumber'],
+            style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
+        subtitle: Text(bus['route']?['name'] ?? "Route N/A",
+            style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: _getStatusColor(bus['status']).withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(
-            bus['status'], 
-            style: GoogleFonts.inter(color: _getStatusColor(bus['status']), fontSize: 11, fontWeight: FontWeight.w800)
-          ),
+          child: Text(bus['status'],
+              style: GoogleFonts.inter(
+                  color: _getStatusColor(bus['status']),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800)),
         ),
       ),
     );
@@ -157,33 +175,42 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         color: bgWhite,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: CircleAvatar(
-          radius: 20,
-          backgroundColor: surfaceBlue, 
-          child: const Icon(Icons.person_rounded, color: primaryBlue, size: 20)),
-        title: Text(driver['name'], style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
-        subtitle: Text("NIC: ${driver['nicNumber']}", style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
+            radius: 20,
+            backgroundColor: surfaceBlue,
+            child:
+                const Icon(Icons.person_rounded, color: primaryBlue, size: 20)),
+        title: Text(driver['name'],
+            style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w700, fontSize: 16, color: textDark)),
+        subtitle: Text("NIC: ${driver['nicNumber']}",
+            style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: _getStatusColor(driver['status']).withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(
-            driver['status'], 
-            style: GoogleFonts.inter(color: _getStatusColor(driver['status']), fontSize: 11, fontWeight: FontWeight.w800)
-          ),
+          child: Text(driver['status'],
+              style: GoogleFonts.inter(
+                  color: _getStatusColor(driver['status']),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800)),
         ),
       ),
     );
   }
 
-  Widget _buildActionButton(String label, IconData icon, VoidCallback onPressed) {
+  Widget _buildActionButton(
+      String label, IconData icon, VoidCallback onPressed) {
     return Container(
       width: double.infinity,
       height: 52,
@@ -191,17 +218,23 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         gradient: primaryGradient,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: primaryBlue.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: primaryBlue.withOpacity(0.2),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: ElevatedButton.icon(
         icon: Icon(icon, size: 20),
-        label: Text(label, style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15)),
+        label: Text(label,
+            style:
+                GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15)),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           elevation: 0,
         ),
         onPressed: onPressed,

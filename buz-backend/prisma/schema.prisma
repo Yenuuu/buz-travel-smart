@@ -1,5 +1,5 @@
 // BuZ Travel Smart — Prisma Schema
-// SQLite datasource for local testing
+// PostgreSQL datasource for local development and migrations
 
 generator client {
   provider   = "prisma-client-js"
@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

@@ -22,7 +22,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   final ApiService _api = ApiService();
   final AuthService _auth = AuthService();
   final GeofencingService _geofencing = GeofencingService();
-  final TextEditingController _searchController = TextEditingController();
 
   String _userName = '';
   String _userInitial = '';
@@ -35,7 +34,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   bool _isLoadingStops = true;
   bool _isLoadingNearest = false;
   bool _isLoadingBuses = false;
-  String _searchQuery = '';
 
   int _currentNavIndex = 0;
 
@@ -59,7 +57,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   @override
   void dispose() {
     _geofencing.stopMonitoring();
-    _searchController.dispose();
     _headerAnimCtrl?.dispose();
     super.dispose();
   }
@@ -173,10 +170,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       return;
     }
 
-    final fromStop = _allStops
-        .firstWhere((s) => s['id'] == _selectedFromStopId, orElse: () => null);
-    final toStop = _allStops
-        .firstWhere((s) => s['id'] == _selectedToStopId, orElse: () => null);
+    final fromStop = _allStops.firstWhere((s) => s['id'] == _selectedFromStopId,
+        orElse: () => null);
+    final toStop = _allStops.firstWhere((s) => s['id'] == _selectedToStopId,
+        orElse: () => null);
 
     Navigator.pushNamed(context, '/bus-results', arguments: {
       'fromStopId': _selectedFromStopId,
@@ -222,7 +219,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     if (hour < 17) return 'Ready for your daily commute?';
     return 'Where are you heading tonight?';
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -296,8 +292,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                 color: surfaceBlue,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  const Icon(Icons.menu_rounded, color: textDark, size: 22),
+              child: const Icon(Icons.menu_rounded, color: textDark, size: 22),
             ),
           ),
 
@@ -329,17 +324,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             child: Container(
               width: 40,
               height: 40,
-                decoration: BoxDecoration(
-                  gradient: primaryGradient,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryBlue.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+              decoration: BoxDecoration(
+                gradient: primaryGradient,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryBlue.withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Center(
                 child: Text(
                   _userInitial,
@@ -479,8 +474,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       return const SizedBox(
         height: 72,
         child: Center(
-          child:
-              CircularProgressIndicator(color: primaryBlue, strokeWidth: 2),
+          child: CircularProgressIndicator(color: primaryBlue, strokeWidth: 2),
         ),
       );
     }
@@ -511,16 +505,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 10, bottom: 4, top: 4),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
                 gradient: isNearest ? primaryGradient : null,
                 color: isNearest ? null : bgWhite,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isNearest
-                      ? Colors.transparent
-                      : Colors.grey.shade100,
+                  color: isNearest ? Colors.transparent : Colors.grey.shade100,
                   width: 1.5,
                 ),
                 boxShadow: [
@@ -551,8 +542,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color:
-                              isNearest ? Colors.white : textDark,
+                          color: isNearest ? Colors.white : textDark,
                         ),
                       ),
                     ],
@@ -577,8 +567,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   // ── Bus List ───────────────────────────────────────────────────────────────
   Widget _buildBusList() {
     if (_selectedFromStopId == null) {
-      return _buildNoBusesPlaceholder(
-          'Select a departure stop to view buses');
+      return _buildNoBusesPlaceholder('Select a departure stop to view buses');
     }
     if (_selectedToStopId == null) {
       return Padding(
@@ -626,13 +615,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         children: [
           Text('Plan Your Journey',
               style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: textDark)),
+                  fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
           const SizedBox(height: 6),
           Text('Select your destination stop to find available buses.',
-              style:
-                  GoogleFonts.inter(fontSize: 13, color: textMuted)),
+              style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -767,8 +753,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                   ),
                   // Type chip
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: isAC
                           ? const Color(0xFFE0F2FE)
@@ -778,9 +764,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     child: Text(isAC ? '❄️ AC' : 'Non-AC',
                         style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: isAC
-                              ? const Color(0xFF0369A1)
-                              : textMuted,
+                          color: isAC ? const Color(0xFF0369A1) : textMuted,
                           fontWeight: FontWeight.w600,
                         )),
                   ),
@@ -836,8 +820,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                   const Spacer(),
                   // Active / status chip
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: hasActiveTrip
                           ? successGreen.withOpacity(0.12)
@@ -852,9 +836,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                           height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: hasActiveTrip
-                                ? successGreen
-                                : Colors.grey,
+                            color: hasActiveTrip ? successGreen : Colors.grey,
                           ),
                         ),
                         const SizedBox(width: 5),
@@ -863,9 +845,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: hasActiveTrip
-                                ? successGreen
-                                : textMuted,
+                            color: hasActiveTrip ? successGreen : textMuted,
                           ),
                         ),
                       ],
@@ -881,13 +861,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                   height: 42,
                   child: ElevatedButton.icon(
                     onPressed: () {
-                      Navigator.pushNamed(context, '/bus-results',
-                          arguments: {
-                            'fromStopId': _selectedFromStopId,
-                            'toStopId': _selectedToStopId,
-                            'fromStopName': 'From',
-                            'toStopName': 'To',
-                          });
+                      Navigator.pushNamed(context, '/bus-results', arguments: {
+                        'fromStopId': _selectedFromStopId,
+                        'toStopId': _selectedToStopId,
+                        'fromStopName': 'From',
+                        'toStopName': 'To',
+                      });
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryBlue,
@@ -934,7 +913,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           child: Row(
             children: [
               _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, 'Home'),
-              _buildNavItem(1, Icons.near_me_rounded, Icons.near_me_outlined, 'Track'),
+              _buildNavItem(
+                  1, Icons.near_me_rounded, Icons.near_me_outlined, 'Track'),
               _buildNavItem(2, Icons.confirmation_number_rounded,
                   Icons.confirmation_number_outlined, 'Booking'),
               _buildNavItem(
@@ -972,9 +952,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: selected
-                ? primaryBlue.withOpacity(0.12)
-                : Colors.transparent,
+            color:
+                selected ? primaryBlue.withOpacity(0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -990,8 +969,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                 label,
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? primaryBlue : textMuted,
                 ),
               ),
@@ -1037,7 +1015,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
   void initState() {
     super.initState();
     _fromId = widget.initialFromId;
-    _toId   = widget.initialToId;
+    _toId = widget.initialToId;
   }
 
   @override
@@ -1120,8 +1098,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                 decoration: BoxDecoration(
                   color: surfaceBlue,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                      color: primaryBlue.withOpacity(0.2)),
+                  border: Border.all(color: primaryBlue.withOpacity(0.2)),
                 ),
                 child: const Icon(Icons.swap_vert_rounded,
                     color: primaryBlue, size: 18),
@@ -1164,8 +1141,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                       borderRadius: BorderRadius.circular(14)),
                   elevation: 0,
                 ),
-                icon: const Icon(Icons.search_rounded,
-                    color: Colors.white),
+                icon: const Icon(Icons.search_rounded, color: Colors.white),
                 label: Text('Search Buses',
                     style: GoogleFonts.inter(
                       fontSize: 16,
@@ -1198,17 +1174,27 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Center(
-            child: CircularProgressIndicator(
-                color: primaryBlue, strokeWidth: 2)),
+            child:
+                CircularProgressIndicator(color: primaryBlue, strokeWidth: 2)),
       );
     }
 
-    final stops = widget.allStops
-        .where((s) => s['id'] != excludeId)
+    final excludedStopName = widget.allStops
+        .where((s) => s['id'] == excludeId)
+        .map((s) => s['name']?.toString())
+        .firstOrNull;
+    final stopsByName = <String, Map<String, dynamic>>{};
+    for (final stop in widget.allStops.cast<Map<String, dynamic>>()) {
+      final name = stop['name']?.toString();
+      if (name == null || name == excludedStopName) continue;
+      stopsByName.putIfAbsent(name, () => stop);
+    }
+    final stops = stopsByName.values.toList()
+      ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
+    final Map<String, dynamic>? initial = widget.allStops
         .cast<Map<String, dynamic>>()
-        .toList();
-    final Map<String, dynamic>? initial =
-        stops.where((s) => s['id'] == value).firstOrNull;
+        .where((s) => s['id'] == value)
+        .firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1230,8 +1216,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
         Container(
           key: ValueKey('sheet_${label}_$value'),
           child: Autocomplete<Map<String, dynamic>>(
-            initialValue:
-                TextEditingValue(text: initial?['name'] ?? ''),
+            initialValue: TextEditingValue(text: initial?['name'] ?? ''),
             displayStringForOption: (o) => o['name'] as String,
             optionsBuilder: (tv) {
               if (tv.text.isEmpty) return stops;
@@ -1244,16 +1229,14 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
             fieldViewBuilder: (ctx, ctrl, fn, _) => TextField(
               controller: ctrl,
               focusNode: fn,
-              style:
-                  GoogleFonts.inter(color: textDark, fontSize: 14),
+              style: GoogleFonts.inter(color: textDark, fontSize: 14),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: GoogleFonts.inter(
-                    color: textMuted, fontSize: 14),
+                hintStyle: GoogleFonts.inter(color: textMuted, fontSize: 14),
                 filled: true,
                 fillColor: surfaceBlue,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 14),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -1264,8 +1247,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: primaryBlue, width: 1.5),
+                  borderSide: const BorderSide(color: primaryBlue, width: 1.5),
                 ),
               ),
             ),
@@ -1283,10 +1265,8 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                     itemBuilder: (ctx2, i) {
                       final opt = opts.elementAt(i);
                       return ListTile(
-                        leading: const Icon(
-                            Icons.location_on_rounded,
-                            color: primaryBlue,
-                            size: 18),
+                        leading: const Icon(Icons.location_on_rounded,
+                            color: primaryBlue, size: 18),
                         title: Text(opt['name'],
                             style: GoogleFonts.inter(
                                 fontSize: 14, color: textDark)),
@@ -1324,8 +1304,7 @@ class BoardingConfirmationSheet extends StatefulWidget {
       _BoardingConfirmationSheetState();
 }
 
-class _BoardingConfirmationSheetState
-    extends State<BoardingConfirmationSheet> {
+class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
   final ApiService _api = ApiService();
   final AuthService _auth = AuthService();
 
@@ -1417,12 +1396,10 @@ class _BoardingConfirmationSheetState
             // Header
             Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
               decoration: const BoxDecoration(
                 gradient: primaryGradient,
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Row(
                 children: [
@@ -1445,8 +1422,8 @@ class _BoardingConfirmationSheetState
                 children: [
                   if (widget.nearbyBuses.length == 1) ...[
                     Text('Are you boarding this bus?',
-                        style: GoogleFonts.inter(
-                            fontSize: 15, color: textMuted)),
+                        style:
+                            GoogleFonts.inter(fontSize: 15, color: textMuted)),
                     const SizedBox(height: 12),
                     _buildBusCard(widget.nearbyBuses[0], selected: true),
                   ] else ...[
@@ -1461,8 +1438,8 @@ class _BoardingConfirmationSheetState
                           selected: _selectedBus != null &&
                               _selectedBus!['tripSessionId'] ==
                                   bus['tripSessionId'],
-                          onTap: () => _selectBus(
-                              Map<String, dynamic>.from(bus)),
+                          onTap: () =>
+                              _selectBus(Map<String, dynamic>.from(bus)),
                         )),
                   ],
                   if (_selectedBus != null) ...[
@@ -1477,13 +1454,11 @@ class _BoardingConfirmationSheetState
                       const Center(child: CircularProgressIndicator())
                     else
                       Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(
                           color: surfaceBlue,
                           borderRadius: BorderRadius.circular(12),
-                          border:
-                              Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: Colors.grey.shade200),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -1494,18 +1469,16 @@ class _BoardingConfirmationSheetState
                             value: _selectedToStopId,
                             style: GoogleFonts.inter(
                                 color: textDark, fontSize: 14),
-                            icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded,
                                 color: primaryBlue),
                             onChanged: (val) =>
                                 setState(() => _selectedToStopId = val),
                             items: _routeStops
-                                .map<DropdownMenuItem<String>>((s) =>
-                                    DropdownMenuItem<String>(
-                                      value: s['id'] as String,
-                                      child:
-                                          Text(s['name'] as String),
-                                    ))
+                                .map<DropdownMenuItem<String>>(
+                                    (s) => DropdownMenuItem<String>(
+                                          value: s['id'] as String,
+                                          child: Text(s['name'] as String),
+                                        ))
                                 .toList(),
                           ),
                         ),
@@ -1515,10 +1488,9 @@ class _BoardingConfirmationSheetState
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
-                        onPressed:
-                            (_selectedToStopId == null || _isConfirming)
-                                ? null
-                                : _confirmBoarding,
+                        onPressed: (_selectedToStopId == null || _isConfirming)
+                            ? null
+                            : _confirmBoarding,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryBlue,
                           shape: RoundedRectangleBorder(
@@ -1530,8 +1502,7 @@ class _BoardingConfirmationSheetState
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white))
+                                    strokeWidth: 2, color: Colors.white))
                             : Text('Confirm Boarding',
                                 style: GoogleFonts.inter(
                                   fontSize: 16,
@@ -1541,8 +1512,7 @@ class _BoardingConfirmationSheetState
                       ),
                     ),
                   ],
-                  if (widget.nearbyBuses.length == 1 &&
-                      _selectedBus == null)
+                  if (widget.nearbyBuses.length == 1 && _selectedBus == null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: TextButton(
@@ -1587,8 +1557,7 @@ class _BoardingConfirmationSheetState
         child: Row(
           children: [
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 gradient: primaryGradient,
                 borderRadius: BorderRadius.circular(8),
@@ -1611,8 +1580,7 @@ class _BoardingConfirmationSheetState
                           fontSize: 15,
                           color: textDark)),
                   Text(bus['routeName'] ?? '—',
-                      style: GoogleFonts.inter(
-                          fontSize: 13, color: textMuted)),
+                      style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
                 ],
               ),
             ),

@@ -13,7 +13,7 @@ class GeofencingService {
   final NotificationService _notifications = NotificationService();
   Timer? _geofenceTimer;
   Timer? _onboardTimer;
-  
+
   final _storage = const FlutterSecureStorage();
 
   // Keep track of notified buses to avoid spamming
@@ -31,9 +31,9 @@ class GeofencingService {
   }
 
   Map<String, String> _authHeaders(String? token) => {
-    'Content-Type': 'application/json',
-    if (token != null) 'Authorization': 'Bearer $token',
-  };
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
 
   // ──────────────────────────────────────────────────────────────────────────
   // startMonitoring
@@ -64,19 +64,28 @@ class GeofencingService {
 
         if (response.statusCode == 200) {
           final result = jsonDecode(response.body);
-          final List<dynamic> nearbyBuses = result is List ? result : (result['nearbyBuses'] ?? []);
-          
+          final List<dynamic> nearbyBuses =
+              result is List ? result : (result['nearbyBuses'] ?? []);
+
           if (nearbyBuses.isNotEmpty) {
             onBusNearby(nearbyBuses);
-            
+
             // Trigger local notification for the first nearby bus detected
             final firstBus = nearbyBuses[0];
             final busId = firstBus['busId'].toString();
-            
+            final plateNumber =
+                firstBus['plateNumber'] ?? firstBus['busPlate'] ?? 'Unknown';
+            final distanceMetres = firstBus['distanceMetres'];
+            final arrivalText = firstBus['estimatedArrival'] != null
+                ? 'arriving in approx. ${firstBus['estimatedArrival']} min'
+                : distanceMetres != null
+                    ? 'about ${distanceMetres}m away'
+                    : 'nearby';
+
             if (!_notifiedBuses.contains(busId)) {
               _notifications.showLocalNotification(
                 title: "Bus Nearby! 🚌",
-                body: "Bus ${firstBus['plateNumber']} is arriving in approx. ${firstBus['estimatedArrival']} min.",
+                body: "Bus $plateNumber is $arrivalText.",
               );
               _notifiedBuses.add(busId);
             }

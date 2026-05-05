@@ -1,16 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
-import 'package:flutter_background_service_android/flutter_background_service_android.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../constants.dart';
 
 @pragma('vm:entry-point')
 class BackgroundTrackingService {
-  static final BackgroundTrackingService _instance = BackgroundTrackingService._internal();
+  static final BackgroundTrackingService _instance =
+      BackgroundTrackingService._internal();
   factory BackgroundTrackingService() => _instance;
   BackgroundTrackingService._internal();
 
@@ -65,13 +66,63 @@ class BackgroundTrackingService {
     // ── Tracking Logic ───────────────────────────────────────────────────────
     IO.Socket? socket;
     StreamSubscription<Position>? positionStream;
+    Timer? heartbeatTimer;
     String? tripSessionId;
-    
+
+    Future<void> postLocationFallback(Position position, double speed) async {
+      final activeTripId = tripSessionId;
+      if (activeTripId == null) return;
+
+      try {
+        await http
+            .post(
+              Uri.parse('$BASE_URL/api/trips/location'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'tripSessionId': activeTripId,
+                'latitude': position.latitude,
+                'longitude': position.longitude,
+                'speed': speed,
+                'timestamp': DateTime.now().toIso8601String(),
+              }),
+            )
+            .timeout(const Duration(seconds: 5));
+      } catch (e) {
+        debugPrint('Location fallback failed: $e');
+      }
+    }
+
+    Future<void> stopCurrentTracking({bool notifyIdle = true}) async {
+      heartbeatTimer?.cancel();
+      heartbeatTimer = null;
+
+      await positionStream?.cancel();
+      positionStream = null;
+
+      socket?.disconnect();
+      socket?.dispose();
+      socket = null;
+      tripSessionId = null;
+
+      if (service is AndroidServiceInstance) {
+        service.setForegroundNotificationInfo(
+          title: "BuZ Tracking",
+          content: "Ready for your next journey.",
+        );
+      }
+
+      if (notifyIdle) {
+        service.invoke('statusUpdate', {'status': 'idle'});
+      }
+    }
+
     // Listen for start tracking command from UI
     service.on('startTracking').listen((event) async {
+      await stopCurrentTracking(notifyIdle: false);
+
       tripSessionId = event?['tripSessionId'];
       final busPlate = event?['busPlate'] ?? 'Bus';
-      
+
       if (tripSessionId == null) return;
 
       if (service is AndroidServiceInstance) {
@@ -96,13 +147,13 @@ class BackgroundTrackingService {
       socket!.onConnect((_) {
         debugPrint("Background Socket Connected");
         socket!.emit('join-trip', {'tripSessionId': tripSessionId});
-        service.invoke('statusUpdate', {'status': 'connected'});
+        service.invoke('statusUpdate', {'status': 'tracking'});
       });
 
       socket!.onReconnect((_) {
         debugPrint("Background Socket Reconnected");
         socket!.emit('join-trip', {'tripSessionId': tripSessionId});
-        service.invoke('statusUpdate', {'status': 'connected'});
+        service.invoke('statusUpdate', {'status': 'tracking'});
       });
 
       socket!.onDisconnect((_) {
@@ -112,17 +163,21 @@ class BackgroundTrackingService {
 
       socket!.onConnectError((err) {
         debugPrint("Background Socket ConnectError: $err");
-        service.invoke('statusUpdate', {'status': 'error', 'message': err.toString()});
+        service.invoke(
+            'statusUpdate', {'status': 'error', 'message': err.toString()});
       });
 
       // Heartbeat listener to ensure connection is alive
-      Timer.periodic(const Duration(seconds: 30), (timer) {
+      heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
         if (socket == null) {
           timer.cancel();
           return;
         }
         if (socket!.connected) {
-          socket!.emit('heartbeat', {'tripSessionId': tripSessionId, 'timestamp': DateTime.now().toIso8601String()});
+          socket!.emit('heartbeat', {
+            'tripSessionId': tripSessionId,
+            'timestamp': DateTime.now().toIso8601String()
+          });
         }
       });
 
@@ -132,7 +187,9 @@ class BackgroundTrackingService {
         distanceFilter: 10,
       );
 
-      positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((position) {
+      positionStream =
+          Geolocator.getPositionStream(locationSettings: locationSettings)
+              .listen((position) {
         final speedKmh = position.speed * 3.6;
         final speed = speedKmh < 0 ? 0.0 : speedKmh;
 
@@ -145,31 +202,28 @@ class BackgroundTrackingService {
             'speed': speed,
             'timestamp': DateTime.now().toIso8601String(),
           });
+        } else {
+          unawaited(postLocationFallback(position, speed));
         }
-        
+
         // Notify UI of last location for dashboard preview
         service.invoke('locationUpdate', {
           'latitude': position.latitude,
           'longitude': position.longitude,
           'speed': speed,
         });
+      }, onError: (error) {
+        debugPrint('Location stream error: $error');
+        service.invoke(
+          'statusUpdate',
+          {'status': 'location_error', 'message': error.toString()},
+        );
       });
     });
 
     // Handle stop tracking
-    service.on('stopTracking').listen((event) {
-      positionStream?.cancel();
-      socket?.disconnect();
-      socket?.dispose();
-      
-      if (service is AndroidServiceInstance) {
-        service.setForegroundNotificationInfo(
-          title: "BuZ Tracking",
-          content: "Ready for your next journey.",
-        );
-      }
-      
-      service.invoke('statusUpdate', {'status': 'idle'});
+    service.on('stopTracking').listen((event) async {
+      await stopCurrentTracking();
     });
   }
 }

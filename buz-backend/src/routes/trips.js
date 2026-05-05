@@ -20,6 +20,42 @@ router.post('/start', [
   const { busId, driverId } = req.body;
 
   try {
+    const assignment = await prisma.busDriverAssignment.findFirst({
+      where: { busId, driverId },
+    });
+
+    if (!assignment) {
+      return res.status(400).json({ error: 'Driver is not assigned to this bus' });
+    }
+
+    const existingTrip = await prisma.tripSession.findFirst({
+      where: { busId, isActive: true },
+      orderBy: { startedAt: 'desc' },
+    });
+
+    if (existingTrip) {
+      await prisma.tripSession.updateMany({
+        where: {
+          busId,
+          isActive: true,
+          id: { not: existingTrip.id },
+        },
+        data: { isActive: false, endedAt: new Date() },
+      });
+
+      const activeTrip = existingTrip.driverId === driverId
+        ? existingTrip
+        : await prisma.tripSession.update({
+            where: { id: existingTrip.id },
+            data: { driverId },
+          });
+
+      return res.json({
+        tripSessionId: activeTrip.id,
+        alreadyActive: true,
+      });
+    }
+
     const tripSession = await prisma.tripSession.create({
       data: { busId, driverId, isActive: true, startedAt: new Date() },
     });
@@ -83,6 +119,7 @@ router.get('/active', async (req, res) => {
     });
 
     const result = sessions.map((s) => ({
+      id: s.id,
       tripSessionId: s.id,
       busId: s.busId,
       plateNumber: s.bus.plateNumber,
@@ -90,9 +127,25 @@ router.get('/active', async (req, res) => {
       routeName: s.bus.route.name,
       currentLatitude: s.currentLatitude,
       currentLongitude: s.currentLongitude,
+      currentLat: s.currentLatitude,
+      currentLng: s.currentLongitude,
+      lastLat: s.currentLatitude,
+      lastLng: s.currentLongitude,
       currentSpeedKmh: s.currentSpeedKmh,
       driverId: s.driverId,
       driverName: s.driver.name,
+      bus: {
+        id: s.busId,
+        plateNumber: s.bus.plateNumber,
+        route: {
+          routeNumber: s.bus.route.routeNumber,
+          name: s.bus.route.name,
+        },
+      },
+      driver: {
+        id: s.driverId,
+        name: s.driver.name,
+      },
       startedAt: s.startedAt,
     }));
 
@@ -108,6 +161,69 @@ router.get('/active', async (req, res) => {
 // Accepts: { userId, userLatitude, userLongitude }
 // Finds all active buses within 150m of the user
 // ─────────────────────────────────────────────────────────────────────────────
+// POST /api/trips/location
+// Accepts: { tripSessionId, latitude, longitude, speed, timestamp }
+// Updates the latest bus location and broadcasts it to subscribed clients.
+router.post('/location', [
+  body('tripSessionId').notEmpty().withMessage('tripSessionId is required'),
+  body('latitude').isFloat().withMessage('latitude must be a float'),
+  body('longitude').isFloat().withMessage('longitude must be a float'),
+  body('speed').optional().isFloat().withMessage('speed must be a float'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { tripSessionId, timestamp } = req.body;
+  const latitude = Number(req.body.latitude);
+  const longitude = Number(req.body.longitude);
+  const speedKmh = req.body.speed == null ? 0 : Number(req.body.speed);
+  const normalizedSpeed = Number.isFinite(speedKmh) ? speedKmh : 0;
+
+  try {
+    const session = await prisma.tripSession.findFirst({
+      where: { id: tripSessionId, isActive: true },
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: 'Trip session not found or not active' });
+    }
+
+    await prisma.tripSession.update({
+      where: { id: tripSessionId },
+      data: {
+        currentLatitude: latitude,
+        currentLongitude: longitude,
+        currentSpeedKmh: normalizedSpeed,
+      },
+    });
+
+    const payload = {
+      type: 'location',
+      tripSessionId,
+      latitude,
+      longitude,
+      lat: latitude,
+      lng: longitude,
+      currentLatitude: latitude,
+      currentLongitude: longitude,
+      speed: normalizedSpeed,
+      speedKmh: normalizedSpeed,
+      timestamp: timestamp ?? new Date().toISOString(),
+    };
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`trip-${tripSessionId}`).emit('location_update', payload);
+      io.to(`trip-${tripSessionId}`).emit('location', payload);
+    }
+
+    res.json({ updated: true, ...payload });
+  } catch (err) {
+    console.error('[POST /api/trips/location]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 router.post('/geofence-check', [
   body('userId').notEmpty().withMessage('userId is required'),
   body('userLatitude').isFloat().withMessage('userLatitude must be a float'),
@@ -146,9 +262,14 @@ router.post('/geofence-check', [
       if (distanceMetres < GEOFENCE_RADIUS_M) {
         nearbyBuses.push({
           tripSessionId: session.id,
+          busId: session.busId,
+          plateNumber: session.bus.plateNumber,
           busPlate: session.bus.plateNumber,
           routeNumber: session.bus.route.routeNumber,
           routeName: session.bus.route.name,
+          currentLatitude: session.currentLatitude,
+          currentLongitude: session.currentLongitude,
+          currentSpeedKmh: session.currentSpeedKmh,
           distanceMetres: Math.round(distanceMetres),
         });
       }

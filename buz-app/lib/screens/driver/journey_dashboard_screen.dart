@@ -18,15 +18,17 @@ class JourneyDashboardScreen extends StatefulWidget {
 class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   final ApiService _apiService = ApiService();
   final AuthService _auth = AuthService();
-  
+
   Map<String, dynamic>? _busInfo;
   String? _driverId;
   String? _driverName;
   String? _tripSessionId;
-  
+
   bool _isActive = false;
+  bool _isStartingJourney = false;
   double _currentSpeed = 0.0;
   Duration _duration = Duration.zero;
+  String _trackingStatus = 'idle';
   Timer? _timer;
 
   @override
@@ -37,7 +39,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
   void _listenToService() {
     final service = FlutterBackgroundService();
-    
+
     service.on('locationUpdate').listen((event) {
       if (mounted && _isActive) {
         setState(() {
@@ -49,6 +51,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     service.on('statusUpdate').listen((event) {
       if (mounted) {
         final status = event?['status'];
+        setState(() {
+          _trackingStatus = status?.toString() ?? 'idle';
+        });
         if (status == 'idle' && _isActive) {
           setState(() => _isActive = false);
         }
@@ -60,13 +65,14 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_busInfo == null) {
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null) {
         _busInfo = args['busInfo'];
         _driverId = args['driverId'];
         _driverName = args['driverName'];
-        // args['busSessionToken'] could be stored in a custom manner if needed, 
-        // but ApiService could be modified to accept it explicitly. 
+        // args['busSessionToken'] could be stored in a custom manner if needed,
+        // but ApiService could be modified to accept it explicitly.
         // Assuming ApiService handles custom headers or the token isn't strictly requested per API spec.
       }
     }
@@ -79,54 +85,95 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   Future<void> _startJourney() async {
-    // 1. Request location permissions
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
+    if (_isStartingJourney) return;
+
+    setState(() => _isStartingJourney = true);
+    _timer?.cancel();
+    _tripSessionId = null;
+    _duration = Duration.zero;
+
+    try {
+      final locationEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!locationEnabled) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are denied')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please turn on location services.')),
+        );
         return;
       }
-    }
 
-    if (permission == LocationPermission.deniedForever) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are permanently denied')));
-      return;
-    }
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permissions are denied')),
+          );
+          return;
+        }
+      }
 
-    // 2. Call API to start trip session
-    try {
+      if (permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Location permissions are permanently denied')),
+        );
+        return;
+      }
+
       final response = await _apiService.post('/api/trips/start', {
         'busId': _busInfo!['id'],
         'driverId': _driverId,
       });
-      
+
       _tripSessionId = response['tripSessionId'];
+
+      await _startTracking();
 
       setState(() {
         _isActive = true;
+        _duration = Duration.zero;
+        _trackingStatus = 'starting';
       });
-
-      _startTracking();
-      
     } catch (e) {
+      if (_tripSessionId != null) {
+        try {
+          await _apiService.post('/api/trips/end', {
+            'tripSessionId': _tripSessionId,
+          });
+        } catch (_) {}
+        _tripSessionId = null;
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: sosRed));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: sosRed));
+    } finally {
+      if (mounted) {
+        setState(() => _isStartingJourney = false);
+      }
     }
   }
 
-  void _startTracking() {
+  Future<void> _startTracking() async {
     final service = FlutterBackgroundService();
-    
-    // Start the tracking logic in the service isolate
+
+    final isRunning = await service.isRunning();
+    if (!isRunning) {
+      final started = await service.startService();
+      if (!started) {
+        throw Exception('Could not start background tracking service');
+      }
+      await Future.delayed(const Duration(milliseconds: 400));
+    }
+
     service.invoke('startTracking', {
       'tripSessionId': _tripSessionId,
       'busPlate': _busInfo?['plateNumber'] ?? 'Bus',
     });
 
-    // 2. Local UI Timer for duration display
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         _duration = Duration(seconds: timer.tick);
@@ -136,7 +183,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
   Future<void> _endJourney() async {
     _timer?.cancel();
-    
+
     final service = FlutterBackgroundService();
     service.invoke('stopTracking');
 
@@ -161,7 +208,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_busInfo == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_busInfo == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     return Scaffold(
       backgroundColor: bgSurface,
@@ -173,10 +222,16 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
               context: context,
               builder: (ctx) => AlertDialog(
                 title: const Text("Active Journey"),
-                content: const Text("You are currently in an active journey. Logging out will stop tracking. Continue?"),
+                content: const Text(
+                    "You are currently in an active journey. Logging out will stop tracking. Continue?"),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Logout", style: TextStyle(color: sosRed))),
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text("Cancel")),
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text("Logout",
+                          style: TextStyle(color: sosRed))),
                 ],
               ),
             );
@@ -207,10 +262,17 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
               ),
               child: Column(
                 children: [
-                  Text(_busInfo!['plateNumber'], 
-                    style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1)),
-                  Text(_busInfo!['routeName'], 
-                    style: GoogleFonts.inter(fontSize: 16, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500)),
+                  Text(_busInfo!['plateNumber'],
+                      style: GoogleFonts.poppins(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 1)),
+                  Text(_busInfo!['routeName'],
+                      style: GoogleFonts.inter(
+                          fontSize: 16,
+                          color: Colors.white.withOpacity(0.9),
+                          fontWeight: FontWeight.w500)),
                   const SizedBox(height: 16),
                   Container(
                     height: 1,
@@ -220,10 +282,14 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.person_rounded, color: Colors.white70, size: 20),
+                      const Icon(Icons.person_rounded,
+                          color: Colors.white70, size: 20),
                       const SizedBox(width: 8),
-                      Text(_driverName ?? "Unknown Driver", 
-                        style: GoogleFonts.inter(fontSize: 15, color: Colors.white, fontWeight: FontWeight.w600)),
+                      Text(_driverName ?? "Unknown Driver",
+                          style: GoogleFonts.inter(
+                              fontSize: 15,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ],
@@ -233,20 +299,40 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.circle, size: 12, color: _isActive ? successGreen : textMuted),
+                Icon(Icons.circle,
+                    size: 12, color: _isActive ? successGreen : textMuted),
                 const SizedBox(width: 8),
                 Text(
                   _isActive ? "JOURNEY ACTIVE" : "READY TO START",
-                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: _isActive ? successGreen : textMuted, letterSpacing: 1.2),
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: _isActive ? successGreen : textMuted,
+                      letterSpacing: 1.2),
                 )
               ],
             ),
+            if (_isActive || _isStartingJourney) ...[
+              const SizedBox(height: 8),
+              Text(
+                _isStartingJourney
+                    ? 'Starting live tracking...'
+                    : 'Tracking status: $_trackingStatus',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: textMuted,
+                ),
+              ),
+            ],
             const SizedBox(height: 48),
             if (_isActive) ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _buildStatCard("Speed", "${_currentSpeed.toStringAsFixed(0)} km/h"),
+                  _buildStatCard(
+                      "Speed", "${_currentSpeed.toStringAsFixed(0)} km/h"),
                   _buildStatCard("Duration", _formatDuration(_duration)),
                 ],
               ),
@@ -256,10 +342,14 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
               Container(
                 height: 60,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [successGreen, Color(0xFF16A34A)]),
+                  gradient: const LinearGradient(
+                      colors: [successGreen, Color(0xFF16A34A)]),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
-                    BoxShadow(color: successGreen.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+                    BoxShadow(
+                        color: successGreen.withOpacity(0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6)),
                   ],
                 ),
                 child: ElevatedButton(
@@ -267,10 +357,22 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                   ),
-                  onPressed: _startJourney,
-                  child: Text("START JOURNEY", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  onPressed: _isStartingJourney ? null : _startJourney,
+                  child: _isStartingJourney
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4, color: Colors.white),
+                        )
+                      : Text("START JOURNEY",
+                          style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1)),
                 ),
               )
             else
@@ -280,7 +382,10 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                   color: sosRed,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
-                    BoxShadow(color: sosRed.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+                    BoxShadow(
+                        color: sosRed.withOpacity(0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6)),
                   ],
                 ),
                 child: ElevatedButton(
@@ -288,10 +393,15 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                   ),
                   onPressed: _endJourney,
-                  child: Text("END JOURNEY", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  child: Text("END JOURNEY",
+                      style: GoogleFonts.poppins(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1)),
                 ),
               ),
             const SizedBox(height: 24),
@@ -309,14 +419,24 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         color: bgWhite,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+          Text(title,
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: textMuted,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5)),
           const SizedBox(height: 8),
-          Text(value, style: GoogleFonts.poppins(fontSize: 22, fontWeight: FontWeight.w800, color: textDark)),
+          Text(value,
+              style: GoogleFonts.poppins(
+                  fontSize: 22, fontWeight: FontWeight.w800, color: textDark)),
         ],
       ),
     );

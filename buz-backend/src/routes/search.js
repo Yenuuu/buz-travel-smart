@@ -98,19 +98,37 @@ router.get('/buses', [
     if (!fromStop) return res.status(404).json({ error: 'fromStop not found' });
     if (!toStop)   return res.status(404).json({ error: 'toStop not found' });
 
-    // Both stops must be on the same route, with fromStop coming before toStop
-    if (fromStop.routeId !== toStop.routeId) {
-      return res.json([]); // No buses on the same route
-    }
-    if (fromStop.sequence >= toStop.sequence) {
-      return res.status(400).json({ error: 'fromStop must come before toStop in the route sequence' });
+    // A public stop name can exist on multiple routes. Resolve by name so
+    // users can select "Colombo Fort" once and still search all matching routes.
+    const [fromCandidates, toCandidates] = await Promise.all([
+      prisma.stop.findMany({ where: { name: fromStop.name } }),
+      prisma.stop.findMany({ where: { name: toStop.name } }),
+    ]);
+
+    const routePairs = [];
+    for (const fromCandidate of fromCandidates) {
+      for (const toCandidate of toCandidates) {
+        if (
+          fromCandidate.routeId === toCandidate.routeId &&
+          fromCandidate.sequence < toCandidate.sequence
+        ) {
+          routePairs.push({ fromStop: fromCandidate, toStop: toCandidate });
+        }
+      }
     }
 
-    const routeId = fromStop.routeId;
+    if (routePairs.length === 0) {
+      return res.json([]);
+    }
+
+    const routeIds = routePairs.map((pair) => pair.fromStop.routeId);
+    const pairByRouteId = new Map(
+      routePairs.map((pair) => [pair.fromStop.routeId, pair])
+    );
 
     // Find all APPROVED buses on that route
     const buses = await prisma.bus.findMany({
-      where: { routeId, status: 'APPROVED' },
+      where: { routeId: { in: routeIds }, status: 'APPROVED' },
       include: {
         route: { select: { routeNumber: true, name: true } },
         tripSessions: {
@@ -127,13 +145,20 @@ router.get('/buses', [
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
-    // Try to find a fare record for this stop pair
-    const fareRecord = await prisma.fare.findFirst({
-      where: { routeId, fromStopId, toStopId },
-    });
-
     const result = await Promise.all(buses.map(async (bus) => {
       const activeTrip = bus.tripSessions?.[0] ?? null;
+      const routePair = pairByRouteId.get(bus.routeId);
+
+      // Try to find a fare record for the matching route-specific stop pair.
+      const fareRecord = routePair
+        ? await prisma.fare.findFirst({
+            where: {
+              routeId: bus.routeId,
+              fromStopId: routePair.fromStop.id,
+              toStopId: routePair.toStop.id,
+            },
+          })
+        : null;
 
       // Calculate fare
       let fare = 0;
@@ -149,7 +174,7 @@ router.get('/buses', [
         const paidBookingsCount = await prisma.seatBooking.count({
           where: {
             busId: bus.id,
-            status: 'PAID',
+            paymentStatus: 'PAID',
             createdAt: { gte: todayStart, lte: todayEnd },
           },
         });
@@ -158,8 +183,13 @@ router.get('/buses', [
         try {
           if (bus.seatPlanJson) {
             const plan = JSON.parse(bus.seatPlanJson);
-            // Support array of seats or { seats: [...] }
-            totalSeats = Array.isArray(plan) ? plan.length : (plan.seats?.length ?? totalSeats);
+            // Support flat arrays, row-based arrays, or { seats: [...] }.
+            const seats = Array.isArray(plan) ? plan : plan.seats;
+            if (Array.isArray(seats)) {
+              totalSeats = seats.reduce((count, row) => {
+                return count + (Array.isArray(row) ? row.length : 1);
+              }, 0);
+            }
           }
         } catch (_) {}
         estimatedSeatsLeft = Math.max(0, totalSeats - paidBookingsCount);
@@ -178,6 +208,14 @@ router.get('/buses', [
         busId: bus.id,
         plateNumber: bus.plateNumber,
         type: bus.type,
+        fromStopId: routePair?.fromStop.id ?? fromStopId,
+        toStopId: routePair?.toStop.id ?? toStopId,
+        fromStopName: routePair?.fromStop.name ?? fromStop.name,
+        toStopName: routePair?.toStop.name ?? toStop.name,
+        fromStopLat: routePair?.fromStop.latitude ?? fromStop.latitude,
+        fromStopLng: routePair?.fromStop.longitude ?? fromStop.longitude,
+        toStopLat: routePair?.toStop.latitude ?? toStop.latitude,
+        toStopLng: routePair?.toStop.longitude ?? toStop.longitude,
         routeNumber: bus.route.routeNumber,
         routeName: bus.route.name,
         fare,

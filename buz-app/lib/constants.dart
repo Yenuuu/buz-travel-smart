@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart';
 
 // ── Environment Configuration ───────────────────────────────────────────────
-final String BASE_URL = dotenv.env['API_BASE_URL'] ?? "http://10.0.2.2:3000";
+final String BASE_URL = dotenv.env['API_BASE_URL'] ??
+    (defaultTargetPlatform == TargetPlatform.android
+        ? "http://10.0.2.2:3000"
+        : "http://localhost:3000");
 final String GOOGLE_MAPS_API_KEY = dotenv.env['GOOGLE_MAPS_KEY'] ?? "";
 final String SOCKET_URL = dotenv.env['SOCKET_URL'] ?? BASE_URL;
 

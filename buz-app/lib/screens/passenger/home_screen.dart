@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/geofencing_service.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/ai_agent_fab.dart';
+import '../sos_screen.dart';
 
 class PassengerHomeScreen extends StatefulWidget {
   const PassengerHomeScreen({super.key});
@@ -917,8 +918,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                   1, Icons.near_me_rounded, Icons.near_me_outlined, 'Track'),
               _buildNavItem(2, Icons.confirmation_number_rounded,
                   Icons.confirmation_number_outlined, 'Booking'),
-              _buildNavItem(
-                  3, Icons.person_rounded, Icons.person_outlined, 'Profile'),
+              _buildNavItem(3, Icons.warning_rounded,
+                  Icons.health_and_safety_outlined, 'SOS'),
             ],
           ),
         ),
@@ -944,7 +945,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               Navigator.pushNamed(context, '/my-bookings');
               break;
             case 3:
-              Navigator.pushNamed(context, '/profile');
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SosScreen()),
+              );
               break;
           }
         },

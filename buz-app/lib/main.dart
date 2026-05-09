@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -32,17 +33,20 @@ import 'screens/admin/active_buses_screen.dart';
 import 'screens/admin/complaints_screen.dart';
 import 'screens/safety/safety_dashboard_screen.dart';
 import 'screens/safety/post_journey_rating_screen.dart';
+import 'screens/sos_screen.dart';
 import 'screens/chatbot/chatbot_screen.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'services/background_tracking_service.dart';
 import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+  final bool isMobileRuntime = !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   // Set up Global Error Handling
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -58,17 +62,26 @@ void main() async {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, color: Color(0xFFEB5757), size: 64),
+            const Icon(Icons.error_outline_rounded,
+                color: Color(0xFFEB5757), size: 64),
             const SizedBox(height: 16),
-            const Text("Oops! Something went wrong.", 
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1B2130))),
+            const Text("Oops! Something went wrong.",
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1B2130))),
             const SizedBox(height: 8),
-            const Text("We encountered a small technical hitch. Please restart the app.", 
-              textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF7D8494))),
+            const Text(
+                "We encountered a small technical hitch. Please restart the app.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF7D8494))),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: () => {}, // In production, we'd trigger a reload/restart
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2D60FF), foregroundColor: Colors.white),
+              onPressed: () =>
+                  {}, // In production, we'd trigger a reload/restart
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2D60FF),
+                  foregroundColor: Colors.white),
               child: const Text("Go Back"),
             ),
           ],
@@ -83,39 +96,39 @@ void main() async {
   } catch (e) {
     debugPrint("Warning: .env file not found. Using defaults.");
   }
-  
+
   // Initialize Firebase (Requires google-services.json for live FCM)
-  try {
-    await Firebase.initializeApp();
-  } catch (e) {
-    debugPrint("Firebase initialization skipped: ${e.toString()}");
+  if (isMobileRuntime) {
+    try {
+      await Firebase.initializeApp();
+    } catch (e) {
+      debugPrint("Firebase initialization skipped: ${e.toString()}");
+    }
   }
-  
+
   // ── Runtime Permission Management ──────────────────────────────────────────
   // Required to prevent SecurityException on Android 14+
-  try {
-    await [
-      Permission.location,
-      Permission.notification,
-    ].request();
-    debugPrint("Permissions requested successfully.");
-  } catch (e) {
-    debugPrint("Permission request failed: $e");
+  if (isMobileRuntime) {
+    try {
+      await [
+        Permission.location,
+        Permission.notification,
+      ].request();
+      debugPrint("Permissions requested successfully.");
+    } catch (e) {
+      debugPrint("Permission request failed: $e");
+    }
   }
 
   // ── Service Initialization Guards ─────────────────────────────────────────
-  try {
-    await NotificationService().initialize();
-  } catch (e) {
-    debugPrint("Notification Service failed to initialize: $e");
+  if (isMobileRuntime) {
+    try {
+      await NotificationService().initialize();
+    } catch (e) {
+      debugPrint("Notification Service failed to initialize: $e");
+    }
   }
 
-  try {
-    await BackgroundTrackingService.initializeService();
-  } catch (e) {
-    debugPrint("Background Tracking Service failed to initialize: $e");
-  }
-  
   runApp(const BuzApp());
 }
 
@@ -139,7 +152,7 @@ class BuzApp extends StatelessWidget {
         '/splash': (context) => const SplashScreen(),
         '/login': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
-        
+
         // Passenger
         '/passenger-home': (context) => const PassengerHomeScreen(),
         '/bus-results': (context) => const BusResultsScreen(),
@@ -150,35 +163,36 @@ class BuzApp extends StatelessWidget {
         '/payment-methods': (context) => const PaymentMethodsScreen(),
         '/settings': (context) => const SettingsScreen(),
         '/support': (context) => const SupportScreen(),
-        
+        '/sos': (context) => const SosScreen(),
+
         // Booking
         '/bookings-home': (context) => const BookingsHomeScreen(),
         '/seat-selection': (context) => const SeatSelectionScreen(),
         '/payment': (context) => const PaymentScreen(),
         '/confirmation': (context) => const ConfirmationScreen(),
         '/my-bookings': (context) => const MyBookingsScreen(),
-        
+
         // Driver
         '/driver-login': (context) => const DriverLoginScreen(),
         '/driver-select': (context) => const DriverSelectScreen(),
         '/journey-dashboard': (context) => const JourneyDashboardScreen(),
-        
+
         // Owner
         '/owner-home': (context) => const OwnerHomeScreen(),
         '/register-bus': (context) => const RegisterBusScreen(),
         '/register-driver': (context) => const RegisterDriverScreen(),
-        
+
         // Admin
         '/admin-home': (context) => const AdminHomeScreen(),
         '/approvals': (context) => const ApprovalsScreen(),
         '/routes': (context) => const RoutesScreen(),
         '/active-buses': (context) => const ActiveBusesScreen(),
         '/complaints': (context) => const ComplaintsScreen(),
-        
+
         // Safety
         '/safety-dashboard': (context) => const SafetyDashboardScreen(),
         '/post-journey-rating': (context) => const PostJourneyRatingScreen(),
-        
+
         // Chatbot
         '/chatbot': (context) => const ChatbotScreen(),
       },

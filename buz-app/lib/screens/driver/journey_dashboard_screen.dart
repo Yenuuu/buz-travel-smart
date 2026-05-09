@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/background_tracking_service.dart';
 import '../../constants.dart';
 import '../../widgets/portal_app_bar.dart';
 
@@ -157,6 +158,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   Future<void> _startTracking() async {
+    await BackgroundTrackingService.initializeService();
     final service = FlutterBackgroundService();
 
     final isRunning = await service.isRunning();

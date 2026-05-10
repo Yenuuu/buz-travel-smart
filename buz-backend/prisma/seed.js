@@ -45,6 +45,10 @@ const route101Stops = [
   { sequence: 8, name: 'Moratuwa',      latitude: 6.7971, longitude: 79.8817 },
 ];
 
+const route102Stops = [...route101Stops]
+  .reverse()
+  .map((stop, index) => ({ ...stop, sequence: index + 1 }));
+
 // Generate all stop-pair fares where fromStop.sequence < toStop.sequence
 function generateFares(stops) {
   const fares = [];
@@ -204,6 +208,41 @@ async function main() {
   console.log(`  ✓ ${fares101.length} fares created`);
 
   // ── 5. Buses ──────────────────────────────────────────────────────────────────
+  console.log('\nCreating Route 102...');
+  const route102 = await prisma.route.upsert({
+    where: { routeNumber: '102' },
+    update: {},
+    create: {
+      routeNumber: '102',
+      name: 'Moratuwa to Colombo Fort',
+      description: 'Reverse coastal route via Mount Lavinia and Dehiwala',
+    },
+  });
+  console.log(`  âœ“ Route 102: ${route102.name}`);
+
+  const stops102 = [];
+  for (const s of route102Stops) {
+    const stop = await prisma.stop.create({
+      data: { routeId: route102.id, ...s },
+    });
+    stops102.push(stop);
+  }
+  console.log(`  âœ“ ${stops102.length} stops created`);
+
+  const fares102 = generateFares(stops102);
+  for (const f of fares102) {
+    await prisma.fare.create({
+      data: {
+        routeId: route102.id,
+        fromStopId: stops102[f.fromIdx].id,
+        toStopId: stops102[f.toIdx].id,
+        basePrice: f.basePrice,
+        acSurcharge: f.acSurcharge,
+      },
+    });
+  }
+  console.log(`  âœ“ ${fares102.length} fares created`);
+
   console.log('\nCreating buses...');
   const busA = await prisma.bus.create({
     data: {
@@ -232,6 +271,19 @@ async function main() {
   console.log(`  ✓ Bus B (NON_AC): ${busB.plateNumber}`);
 
   // ── 6. Bus Devices ───────────────────────────────────────────────────────────
+  const busC = await prisma.bus.create({
+    data: {
+      busOwnerId: owner.id,
+      plateNumber: 'NB-9012',
+      type: 'NON_AC',
+      routeId: route102.id,
+      seatBookingEnabled: false,
+      timeSlots: JSON.stringify(['07:00', '10:30', '15:30', '19:30']),
+      status: 'APPROVED',
+    },
+  });
+  console.log(`  âœ“ Bus C (NON_AC): ${busC.plateNumber}`);
+
   console.log('\nCreating bus devices...');
   await prisma.busDevice.create({
     data: {
@@ -249,6 +301,14 @@ async function main() {
   console.log('  ✓ Bus B device (password: bus456)');
 
   // ── 7. Drivers ───────────────────────────────────────────────────────────────
+  await prisma.busDevice.create({
+    data: {
+      busId: busC.id,
+      passwordHash: await argon2.hash('bus789'),
+    },
+  });
+  console.log('  âœ“ Bus C device (password: bus789)');
+
   console.log('\nCreating drivers...');
   const driverA = await prisma.driver.create({
     data: {
@@ -277,6 +337,19 @@ async function main() {
   console.log(`  ✓ Driver B: ${driverB.name}`);
 
   // ── 8. Driver Assignments ────────────────────────────────────────────────────
+  const driverC = await prisma.driver.create({
+    data: {
+      busOwnerId: owner.id,
+      name: 'Nimal Fernando',
+      nicNumber: '199412349876',
+      nicImageUrl: 'https://placeholder.buz.lk/nic/nimal.jpg',
+      licenseImageUrl: 'https://placeholder.buz.lk/license/nimal.jpg',
+      pinHash: await argon2.hash('9012'),
+      status: 'APPROVED',
+    },
+  });
+  console.log(`  âœ“ Driver C: ${driverC.name}`);
+
   console.log('\nCreating bus-driver assignments...');
   await prisma.busDriverAssignment.create({
     data: { busId: busA.id, driverId: driverA.id },
@@ -284,8 +357,12 @@ async function main() {
   await prisma.busDriverAssignment.create({
     data: { busId: busB.id, driverId: driverB.id },
   });
+  await prisma.busDriverAssignment.create({
+    data: { busId: busC.id, driverId: driverC.id },
+  });
   console.log('  ✓ Kamal Perera → Bus NB-1234 (Route 100)');
   console.log('  ✓ Suresh Silva → Bus NB-5678 (Route 101)');
+  console.log('  Nimal Fernando -> Bus NB-9012 (Route 102)');
 
   console.log('\n✅ Seed complete!');
   console.log('  Admin:      admin@buz.lk / admin123');
@@ -293,8 +370,10 @@ async function main() {
   console.log('  Passenger:  passenger@buz.lk / pass1234');
   console.log('  Bus A device password: bus123');
   console.log('  Bus B device password: bus456');
+  console.log('  Bus C device password: bus789');
   console.log('  Driver Kamal PIN: 1234');
   console.log('  Driver Suresh PIN: 5678');
+  console.log('  Driver Nimal PIN: 9012');
 }
 
 main()

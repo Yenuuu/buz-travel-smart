@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as IO;
@@ -31,6 +32,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   IO.Socket? _socket;
   int _etaMins = 0;
   int _journeyMins = 0;
+  LatLng? _busLocation;
+  LatLng? _userLocation;
+  StreamSubscription<Position>? _userLocationStream;
   List<LatLng> _polylineCoordinates = [];
   final Set<Polyline> _polylines = {};
   final Set<Marker> _markers = {};
@@ -63,6 +67,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _setStopMarkers();
     await _fetchInitialBusLocation();
     _drawPolyline();
+    await _startUserLocationTracking();
     _connectSocket();
   }
 
@@ -166,6 +171,44 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     });
   }
 
+  Future<void> _startUserLocationTracking() async {
+    try {
+      final locationEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!locationEnabled) return;
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final currentPosition = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      _updateUserLocation(
+        LatLng(currentPosition.latitude, currentPosition.longitude),
+      );
+
+      _userLocationStream?.cancel();
+      _userLocationStream = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      ).listen((position) {
+        _updateUserLocation(LatLng(position.latitude, position.longitude));
+      });
+    } catch (e) {
+      debugPrint('Error tracking user location: $e');
+    }
+  }
+
   void _connectSocket() {
     _socket = IO.io(
         BASE_URL,
@@ -219,10 +262,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   void _updateBusLocation(LatLng newLoc, double speedKmh) {
     if (!mounted) return;
     setState(() {
+      _busLocation = newLoc;
       _markers.removeWhere((m) => m.markerId == const MarkerId('bus'));
       _markers.add(Marker(
         markerId: const MarkerId('bus'),
         position: newLoc,
+        infoWindow: InfoWindow(title: busPlate ?? 'Live Bus'),
         icon: _busIcon ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
       ));
@@ -237,9 +282,67 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       }
     });
 
-    if (_mapController != null) {
-      _mapController!.animateCamera(CameraUpdate.newLatLng(newLoc));
+    _fitCameraToLiveLocations();
+  }
+
+  void _updateUserLocation(LatLng newLoc) {
+    if (!mounted) return;
+    setState(() {
+      _userLocation = newLoc;
+      _markers.removeWhere((m) => m.markerId == const MarkerId('user'));
+      _markers.add(Marker(
+        markerId: const MarkerId('user'),
+        position: newLoc,
+        infoWindow: const InfoWindow(title: 'You are here'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueYellow),
+      ));
+    });
+
+    _fitCameraToLiveLocations();
+  }
+
+  void _fitCameraToLiveLocations() {
+    final controller = _mapController;
+    if (controller == null) return;
+
+    final points = <LatLng>[
+      if (_userLocation != null) _userLocation!,
+      if (_busLocation != null) _busLocation!,
+    ];
+
+    if (points.isEmpty) return;
+
+    if (points.length == 1) {
+      controller.animateCamera(CameraUpdate.newLatLngZoom(points.first, 15));
+      return;
     }
+
+    double minLat = points.first.latitude;
+    double maxLat = points.first.latitude;
+    double minLng = points.first.longitude;
+    double maxLng = points.first.longitude;
+
+    for (final point in points.skip(1)) {
+      if (point.latitude < minLat) minLat = point.latitude;
+      if (point.latitude > maxLat) maxLat = point.latitude;
+      if (point.longitude < minLng) minLng = point.longitude;
+      if (point.longitude > maxLng) maxLng = point.longitude;
+    }
+
+    if (minLat == maxLat && minLng == maxLng) {
+      controller.animateCamera(CameraUpdate.newLatLngZoom(points.first, 15));
+      return;
+    }
+
+    controller.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(minLat, minLng),
+          northeast: LatLng(maxLat, maxLng),
+        ),
+        90,
+      ),
+    );
   }
 
   void _showJourneyEndedDialog() {
@@ -270,6 +373,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   @override
   void dispose() {
+    _userLocationStream?.cancel();
     _socket?.disconnect();
     _socket?.dispose();
     _mapController?.dispose();
@@ -375,7 +479,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   markers: _markers,
                   polylines: _polylines,
                   myLocationEnabled: true,
-                  onMapCreated: (controller) => _mapController = controller,
+                  onMapCreated: (controller) {
+                    _mapController = controller;
+                    _fitCameraToLiveLocations();
+                  },
                   // Pad bottom so the Google logo and markers aren't hidden by the sheet
                   padding: const EdgeInsets.only(bottom: 250),
                 ),

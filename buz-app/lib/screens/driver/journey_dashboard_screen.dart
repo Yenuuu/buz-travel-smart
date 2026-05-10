@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/background_tracking_service.dart';
@@ -31,6 +33,8 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   Duration _duration = Duration.zero;
   String _trackingStatus = 'idle';
   Timer? _timer;
+  StreamSubscription<Position>? _webPositionStream;
+  IO.Socket? _webSocket;
 
   @override
   void initState() {
@@ -39,6 +43,8 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   void _listenToService() {
+    if (kIsWeb) return;
+
     final service = FlutterBackgroundService();
 
     service.on('locationUpdate').listen((event) {
@@ -82,6 +88,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _webPositionStream?.cancel();
+    _webSocket?.disconnect();
+    _webSocket?.dispose();
     super.dispose();
   }
 
@@ -158,6 +167,11 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   Future<void> _startTracking() async {
+    if (kIsWeb) {
+      await _startWebTracking();
+      return;
+    }
+
     await BackgroundTrackingService.initializeService();
     final service = FlutterBackgroundService();
 
@@ -183,11 +197,91 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     });
   }
 
+  Future<void> _startWebTracking() async {
+    _webSocket?.disconnect();
+    _webSocket?.dispose();
+    await _webPositionStream?.cancel();
+
+    _webSocket = IO.io(SOCKET_URL, <String, dynamic>{
+      'transports': ['websocket'],
+      'autoConnect': false,
+      'reconnection': true,
+    });
+
+    _webSocket!.onConnect((_) {
+      _webSocket!.emit('join-trip', {'tripSessionId': _tripSessionId});
+      if (mounted) setState(() => _trackingStatus = 'tracking');
+    });
+
+    _webSocket!.onDisconnect((_) {
+      if (mounted) setState(() => _trackingStatus = 'disconnected');
+    });
+
+    _webSocket!.onConnectError((err) {
+      if (mounted) setState(() => _trackingStatus = 'error');
+    });
+
+    _webSocket!.connect();
+
+    const locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
+    );
+
+    _webPositionStream =
+        Geolocator.getPositionStream(locationSettings: locationSettings)
+            .listen((position) async {
+      final speedKmh = position.speed * 3.6;
+      final speed = speedKmh < 0 ? 0.0 : speedKmh;
+
+      final payload = {
+        'type': 'location',
+        'tripSessionId': _tripSessionId,
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'speed': speed,
+        'timestamp': DateTime.now().toIso8601String(),
+      };
+
+      if (_webSocket?.connected == true) {
+        _webSocket!.emit('location', payload);
+      } else {
+        await _apiService.post('/api/trips/location', payload);
+      }
+
+      if (mounted) {
+        setState(() {
+          _currentSpeed = speed;
+        });
+      }
+    }, onError: (error) {
+      if (mounted) setState(() => _trackingStatus = 'location_error');
+    });
+
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) {
+        setState(() {
+          _duration = Duration(seconds: timer.tick);
+        });
+      }
+    });
+  }
+
   Future<void> _endJourney() async {
     _timer?.cancel();
 
-    final service = FlutterBackgroundService();
-    service.invoke('stopTracking');
+    if (kIsWeb) {
+      await _webPositionStream?.cancel();
+      _webPositionStream = null;
+      _webSocket?.emit('end', {'tripSessionId': _tripSessionId});
+      _webSocket?.disconnect();
+      _webSocket?.dispose();
+      _webSocket = null;
+    } else {
+      final service = FlutterBackgroundService();
+      service.invoke('stopTracking');
+    }
 
     try {
       await _apiService.post('/api/trips/end', {

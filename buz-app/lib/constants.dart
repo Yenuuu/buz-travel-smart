@@ -3,12 +3,25 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter/foundation.dart';
 
 // ── Environment Configuration ───────────────────────────────────────────────
-final String BASE_URL = dotenv.env['API_BASE_URL'] ??
-    (defaultTargetPlatform == TargetPlatform.android
-        ? "http://10.0.2.2:3000"
-        : "http://localhost:3000");
+String _platformLocalhostUrl(String? configuredUrl) {
+  final fallback = defaultTargetPlatform == TargetPlatform.android
+      ? "http://10.0.2.2:3000"
+      : "http://localhost:3000";
+
+  if (configuredUrl == null || configuredUrl.isEmpty) return fallback;
+
+  // Android emulators reach the host through 10.0.2.2, but web/desktop builds
+  // need localhost when both portals run on the same development machine.
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return configuredUrl.replaceFirst('10.0.2.2', 'localhost');
+  }
+
+  return configuredUrl;
+}
+
+final String BASE_URL = _platformLocalhostUrl(dotenv.env['API_BASE_URL']);
 final String GOOGLE_MAPS_API_KEY = dotenv.env['GOOGLE_MAPS_KEY'] ?? "";
-final String SOCKET_URL = dotenv.env['SOCKET_URL'] ?? BASE_URL;
+final String SOCKET_URL = _platformLocalhostUrl(dotenv.env['SOCKET_URL']);
 
 // ── Core Brand Colors ────────────────────────────────────────────────────────
 const Color primaryBlue      = Color(0xFF2D60FF); // Vivid primary blue

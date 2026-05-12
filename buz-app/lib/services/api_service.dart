@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
-import '../constants.dart';
 import 'auth_service.dart';
+import 'backend_client.dart';
 
 class ApiService {
   final AuthService _authService = AuthService();
@@ -62,7 +62,9 @@ class ApiService {
     final headers = await _getHeaders();
     try {
       debugPrint('API GET: $endpoint');
-      final response = await http.get(Uri.parse('$BASE_URL$endpoint'), headers: headers);
+      final response = await BackendClient.send(
+        (baseUrl) => http.get(Uri.parse('$baseUrl$endpoint'), headers: headers),
+      );
       return _processResponse(response);
     } catch (e) {
       debugPrint('API GET Error: $e');
@@ -81,10 +83,12 @@ class ApiService {
     }
     
     try {
-      final response = await http.post(
-        Uri.parse('$BASE_URL$endpoint'),
-        headers: headers,
-        body: jsonEncode(body),
+      final response = await BackendClient.send(
+        (baseUrl) => http.post(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: headers,
+          body: jsonEncode(body),
+        ),
       );
       return _processResponse(response);
     } catch (e) {
@@ -96,10 +100,12 @@ class ApiService {
   Future<dynamic> patch(String endpoint, Map<String, dynamic> body) async {
     final headers = await _getHeaders();
     try {
-      final response = await http.patch(
-        Uri.parse('$BASE_URL$endpoint'),
-        headers: headers,
-        body: jsonEncode(body),
+      final response = await BackendClient.send(
+        (baseUrl) => http.patch(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: headers,
+          body: jsonEncode(body),
+        ),
       );
       return _processResponse(response);
     } catch (e) {
@@ -110,9 +116,11 @@ class ApiService {
   Future<dynamic> delete(String endpoint) async {
     final headers = await _getHeaders();
     try {
-      final response = await http.delete(
-        Uri.parse('$BASE_URL$endpoint'),
-        headers: headers,
+      final response = await BackendClient.send(
+        (baseUrl) => http.delete(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: headers,
+        ),
       );
       return _processResponse(response);
     } catch (e) {

@@ -8,6 +8,23 @@ const router = express.Router();
 // All booking routes require passenger authentication
 router.use(verifyToken);
 
+function normalizeSeatPlan(plan) {
+  const seats = Array.isArray(plan) ? plan : plan?.seats;
+  if (!Array.isArray(seats)) return [];
+
+  return seats
+    .flat(Infinity)
+    .map((seat) => {
+      if (typeof seat === 'string') return seat;
+      if (seat && typeof seat === 'object') {
+        return seat.label ?? seat.seatNumber ?? seat.number ?? seat.name;
+      }
+      return null;
+    })
+    .filter((seat) => typeof seat === 'string' && seat.trim().length > 0)
+    .map((seat) => seat.trim());
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/bookings/search
 // Search for buses enabling seat booking that serve the destination stop
@@ -100,10 +117,7 @@ router.get('/seats/:busId', [
       return res.json([]);
     }
 
-    // Extract seat labels depending on how the frontend/db saved it.
-    // If it's just an array of labels: ["1A", "1B"]
-    // Let's normalize it to an array of string labels
-    const allSeats = seatPlan.map(s => typeof s === 'string' ? s : s.label);
+    const allSeats = normalizeSeatPlan(seatPlan);
 
     // Get paid bookings
     const parsedDate = new Date(date);
@@ -174,11 +188,16 @@ router.post('/reserve', [
 
     if (!bus) return res.status(404).json({ error: 'Bus not found' });
 
-    // Validate fromStopId matches the first stop of the route
-    const firstStop = bus.route.stops[0];
-    if (fromStopId !== firstStop.id) {
+    const fromStop = bus.route.stops.find((stop) => stop.id === fromStopId);
+    const toStop = bus.route.stops.find((stop) => stop.id === toStopId);
+    if (!fromStop || !toStop) {
       return res.status(400).json({
-        error: `Seat bookings are only valid from the journey start stop: ${firstStop.name}`,
+        error: 'Selected stops are not on this bus route',
+      });
+    }
+    if (fromStop.sequence >= toStop.sequence) {
+      return res.status(400).json({
+        error: 'Destination must be after the boarding stop',
       });
     }
 

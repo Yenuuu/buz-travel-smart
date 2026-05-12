@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { Server } = require('socket.io');
 require('dotenv').config();
+const { startAdbReverseKeeper } = require('./src/utils/adbReverse');
 
 // ── Socket handlers ───────────────────────────────────────────────────────────
 const { registerTrackingHandlers } = require('./src/socket/tracking');
@@ -41,6 +42,7 @@ registerTrackingHandlers(io);
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
+startAdbReverseKeeper(PORT.toString());
 
 // ── Global Middleware ─────────────────────────────────────────────────────────
 app.use(helmet());

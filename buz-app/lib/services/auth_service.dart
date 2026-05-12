@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import '../constants.dart';
+
+import 'backend_client.dart';
 
 class AuthService {
   final _storage = const FlutterSecureStorage();
@@ -15,16 +16,18 @@ class AuthService {
   }
 
   Future<void> register(String name, String email, String phone, String password, String role) async {
-    final response = await http.post(
-      Uri.parse('$BASE_URL/api/auth/register'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'password': password,
-        'role': role,
-      }),
+    final response = await BackendClient.send(
+      (baseUrl) => http.post(
+        Uri.parse('$baseUrl/api/auth/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'password': password,
+          'role': role,
+        }),
+      ),
     );
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -36,13 +39,15 @@ class AuthService {
   }
 
   Future<void> login(String email, String password) async {
-    final response = await http.post(
-      Uri.parse('$BASE_URL/api/auth/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'email': email,
-        'password': password,
-      }),
+    final response = await BackendClient.send(
+      (baseUrl) => http.post(
+        Uri.parse('$baseUrl/api/auth/login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'password': password,
+        }),
+      ),
     );
 
     if (response.statusCode >= 200 && response.statusCode < 300) {

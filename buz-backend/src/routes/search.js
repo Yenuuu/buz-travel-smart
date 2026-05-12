@@ -2,8 +2,26 @@ const express = require('express');
 const { query, validationResult } = require('express-validator');
 const prisma = require('../utils/prisma');
 const { haversine } = require('../socket/tracking');
+const { deactivateStaleTrips, freshActiveTripWhere } = require('../utils/tripFreshness');
 
 const router = express.Router();
+
+function normalizeSeatPlan(plan) {
+  const seats = Array.isArray(plan) ? plan : plan?.seats;
+  if (!Array.isArray(seats)) return [];
+
+  return seats
+    .flat(Infinity)
+    .map((seat) => {
+      if (typeof seat === 'string') return seat;
+      if (seat && typeof seat === 'object') {
+        return seat.label ?? seat.seatNumber ?? seat.number ?? seat.name;
+      }
+      return null;
+    })
+    .filter((seat) => typeof seat === 'string' && seat.trim().length > 0)
+    .map((seat) => seat.trim());
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/search/stops
@@ -89,6 +107,8 @@ router.get('/buses', [
   const { fromStopId, toStopId } = req.query;
 
   try {
+    await deactivateStaleTrips();
+
     // Fetch both stops to verify they exist and get their sequences + routeIds
     const [fromStop, toStop] = await Promise.all([
       prisma.stop.findUnique({ where: { id: fromStopId } }),
@@ -132,7 +152,7 @@ router.get('/buses', [
       include: {
         route: { select: { routeNumber: true, name: true } },
         tripSessions: {
-          where: { isActive: true },
+          where: freshActiveTripWhere(),
           orderBy: { startedAt: 'desc' },
           take: 1,
         },
@@ -183,13 +203,7 @@ router.get('/buses', [
         try {
           if (bus.seatPlanJson) {
             const plan = JSON.parse(bus.seatPlanJson);
-            // Support flat arrays, row-based arrays, or { seats: [...] }.
-            const seats = Array.isArray(plan) ? plan : plan.seats;
-            if (Array.isArray(seats)) {
-              totalSeats = seats.reduce((count, row) => {
-                return count + (Array.isArray(row) ? row.length : 1);
-              }, 0);
-            }
+            totalSeats = normalizeSeatPlan(plan).length || totalSeats;
           }
         } catch (_) {}
         estimatedSeatsLeft = Math.max(0, totalSeats - paidBookingsCount);

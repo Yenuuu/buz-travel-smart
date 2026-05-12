@@ -78,7 +78,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     Navigator.pushNamed(context, '/payment', arguments: {
       ..._args,
       'seatNumber': _selectedSeat,
-      'fare': 150.0, // Fixed mock fare for simplicity as per MVP guidelines unless fetched
+      'fare': (_args['fare'] as num?)?.toDouble() ?? 0.0,
     });
   }
 
@@ -120,7 +120,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                     children: [
                       Row(
                         children: [
-                          Text(_args['plateNumber'] ?? '', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16, color: textDark)),
+                          Text(_args['plateNumber'] ?? _args['busPlate'] ?? '', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16, color: textDark)),
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

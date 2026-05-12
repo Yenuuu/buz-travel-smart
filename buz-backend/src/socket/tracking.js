@@ -63,6 +63,7 @@ function registerTrackingHandlers(io) {
             currentLatitude: latitude,
             currentLongitude: longitude,
             currentSpeedKmh: normalizedSpeed,
+            lastLocationAt: new Date(),
           },
         });
 
@@ -90,6 +91,19 @@ function registerTrackingHandlers(io) {
     });
 
     // ── end ────────────────────────────────────────────────────────────────────
+    socket.on('heartbeat', async ({ tripSessionId }) => {
+      if (!tripSessionId) return;
+
+      try {
+        await prisma.tripSession.updateMany({
+          where: { id: tripSessionId, isActive: true },
+          data: { lastLocationAt: new Date() },
+        });
+      } catch (err) {
+        console.error(`[socket:heartbeat] Error for trip ${tripSessionId}:`, err.message);
+      }
+    });
+
     // Client: { tripSessionId }
     socket.on('end', async ({ tripSessionId }) => {
       if (!tripSessionId) return;

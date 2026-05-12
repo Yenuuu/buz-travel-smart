@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
+import '../../services/theme_service.dart';
 import 'legal_content_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -19,14 +20,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showLanguageSelector() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Select Language", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text("Select Language",
+                style: GoogleFonts.poppins(
+                    fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             _buildLangTile("English"),
             _buildLangTile("Sinhala (සිංහල)"),
@@ -40,11 +44,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildLangTile(String lang) {
     return ListTile(
       title: Text(lang, style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
-      leading: Icon(_language == lang ? Icons.check_circle : Icons.circle_outlined, color: primaryBlue),
+      leading: Icon(
+          _language == lang ? Icons.check_circle : Icons.circle_outlined,
+          color: primaryBlue),
       onTap: () {
         setState(() => _language = lang);
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Language changed to $lang")));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text("Language changed to $lang")));
       },
     );
   }
@@ -60,84 +67,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgSurface,
-      appBar: AppBar(
-        title: Text("Settings", style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
+    return AnimatedBuilder(
+      animation: ThemeService.instance,
+      builder: (context, _) => Scaffold(
+        backgroundColor: bgSurface,
+        appBar: AppBar(
+          title: Text("Settings",
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+          centerTitle: true,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.arrow_back_ios_new_rounded,
+                color: textDark, size: 20),
+          ),
         ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSectionHeader("Notifications"),
-            const SizedBox(height: 12),
-            _buildSettingTile(
-              "Push Notifications",
-              "Receive alerts about your bus arrivals",
-              Icons.notifications_active_outlined,
-              Switch(
-                value: _pushNotifications,
-                onChanged: (val) => setState(() => _pushNotifications = val),
-                activeColor: primaryBlue,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSectionHeader("Notifications"),
+              const SizedBox(height: 12),
+              _buildSettingTile(
+                "Push Notifications",
+                "Receive alerts about your bus arrivals",
+                Icons.notifications_active_outlined,
+                Switch(
+                  value: _pushNotifications,
+                  onChanged: (val) => setState(() => _pushNotifications = val),
+                  activeColor: primaryBlue,
+                ),
               ),
-            ),
-            _buildSettingTile(
-              "Email Alerts",
-              "Get weekly travel summaries",
-              Icons.mail_outline_rounded,
-              Switch(
-                value: _emailNotifications,
-                onChanged: (val) => setState(() => _emailNotifications = val),
-                activeColor: primaryBlue,
+              _buildSettingTile(
+                "Email Alerts",
+                "Get weekly travel summaries",
+                Icons.mail_outline_rounded,
+                Switch(
+                  value: _emailNotifications,
+                  onChanged: (val) => setState(() => _emailNotifications = val),
+                  activeColor: primaryBlue,
+                ),
               ),
-            ),
-            const SizedBox(height: 32),
-            _buildSectionHeader("App Options"),
-            const SizedBox(height: 12),
-            _buildSettingTile(
-              "Language",
-              _language,
-              Icons.language_rounded,
-              const Icon(Icons.chevron_right_rounded, color: textMuted),
-              onTap: _showLanguageSelector,
-            ),
-            _buildSettingTile(
-              "Location Services",
-              "Used for finding nearby bus stops",
-              Icons.location_on_outlined,
-              Switch(
-                value: _locationUsage,
-                onChanged: (val) => setState(() => _locationUsage = val),
-                activeColor: primaryBlue,
+              const SizedBox(height: 32),
+              _buildSectionHeader("App Options"),
+              const SizedBox(height: 12),
+              _buildSettingTile(
+                "Dark Mode",
+                ThemeService.instance.isDarkMode
+                    ? "Using dark appearance"
+                    : "Using light appearance",
+                Icons.dark_mode_outlined,
+                Switch(
+                  value: ThemeService.instance.isDarkMode,
+                  onChanged: (val) => ThemeService.instance.setDarkMode(val),
+                  activeColor: primaryBlue,
+                ),
               ),
-            ),
-            const SizedBox(height: 32),
-            _buildSectionHeader("About"),
-            const SizedBox(height: 12),
-            _buildSettingTile(
-              "Terms of Service", 
-              "Read our terms and conditions", 
-              Icons.description_outlined, 
-              const Icon(Icons.chevron_right_rounded, color: textMuted), 
-              onTap: () => _showLegal("Terms of Service", "Welcome to BuZ! By using our platform, you agree to our terms... [Full content here]")
-            ),
-            _buildSettingTile(
-              "Privacy Policy", 
-              "How we protect your data", 
-              Icons.lock_outline_rounded, 
-              const Icon(Icons.chevron_right_rounded, color: textMuted), 
-              onTap: () => _showLegal("Privacy Policy", "We value your privacy. We collect location data only during active trips to provide safety features... [Full content here]")
-            ),
-            _buildSettingTile("App Version", "v1.0.42", Icons.info_outline_rounded, null),
-          ],
+              _buildSettingTile(
+                "Language",
+                _language,
+                Icons.language_rounded,
+                Icon(Icons.chevron_right_rounded, color: textMuted),
+                onTap: _showLanguageSelector,
+              ),
+              _buildSettingTile(
+                "Location Services",
+                "Used for finding nearby bus stops",
+                Icons.location_on_outlined,
+                Switch(
+                  value: _locationUsage,
+                  onChanged: (val) => setState(() => _locationUsage = val),
+                  activeColor: primaryBlue,
+                ),
+              ),
+              const SizedBox(height: 32),
+              _buildSectionHeader("About"),
+              const SizedBox(height: 12),
+              _buildSettingTile(
+                  "Terms of Service",
+                  "Read our terms and conditions",
+                  Icons.description_outlined,
+                  Icon(Icons.chevron_right_rounded, color: textMuted),
+                  onTap: () => _showLegal("Terms of Service",
+                      "Welcome to BuZ! By using our platform, you agree to our terms... [Full content here]")),
+              _buildSettingTile(
+                  "Privacy Policy",
+                  "How we protect your data",
+                  Icons.lock_outline_rounded,
+                  Icon(Icons.chevron_right_rounded, color: textMuted),
+                  onTap: () => _showLegal("Privacy Policy",
+                      "We value your privacy. We collect location data only during active trips to provide safety features... [Full content here]")),
+              _buildSettingTile(
+                  "App Version", "v1.0.42", Icons.info_outline_rounded, null),
+            ],
+          ),
         ),
       ),
     );
@@ -154,7 +179,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSettingTile(String title, String subtitle, IconData icon, Widget? trailing, {VoidCallback? onTap}) {
+  Widget _buildSettingTile(
+      String title, String subtitle, IconData icon, Widget? trailing,
+      {VoidCallback? onTap}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -164,8 +191,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListTile(
         onTap: onTap,
         leading: Icon(icon, color: primaryBlue, size: 24),
-        title: Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: textDark)),
-        subtitle: subtitle.isNotEmpty ? Text(subtitle, style: GoogleFonts.inter(fontSize: 12, color: textMuted)) : null,
+        title: Text(title,
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600, color: textDark)),
+        subtitle: subtitle.isNotEmpty
+            ? Text(subtitle,
+                style: GoogleFonts.inter(fontSize: 12, color: textMuted))
+            : null,
         trailing: trailing,
       ),
     );

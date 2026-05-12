@@ -27,40 +27,61 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 24),
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            left: 24,
+            right: 24,
+            top: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Add New Card", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text("Add New Card",
+                style: GoogleFonts.poppins(
+                    fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
-            _buildInputField("Card Holder Name", nameController, Icons.person_outline),
+            _buildInputField(
+                "Card Holder Name", nameController, Icons.person_outline),
             const SizedBox(height: 16),
-            _buildInputField("Card Number", numberController, Icons.credit_card, keyboardType: TextInputType.number),
+            _buildInputField("Card Number", numberController, Icons.credit_card,
+                keyboardType: TextInputType.number),
             const SizedBox(height: 16),
-            _buildInputField("Expiry (MM/YY)", expiryController, Icons.calendar_today_outlined),
+            _buildInputField("Expiry (MM/YY)", expiryController,
+                Icons.calendar_today_outlined),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
                 onPressed: () {
-                  if (nameController.text.isEmpty || numberController.text.isEmpty) return;
+                  if (nameController.text.isEmpty ||
+                      numberController.text.isEmpty) return;
                   setState(() {
                     _cards.add({
                       "name": nameController.text,
-                      "number": "**** **** **** ${numberController.text.substring(numberController.text.length - 4)}",
-                      "expiry": expiryController.text.isEmpty ? "01/29" : expiryController.text,
+                      "number":
+                          "**** **** **** ${numberController.text.substring(numberController.text.length - 4)}",
+                      "expiry": expiryController.text.isEmpty
+                          ? "01/29"
+                          : expiryController.text,
                       "type": "MASTERCARD",
                     });
                   });
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Card added successfully!"), backgroundColor: successGreen));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text("Card added successfully!"),
+                      backgroundColor: successGreen));
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                child: Text("Save Card", style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12))),
+                child: Text("Save Card",
+                    style: GoogleFonts.poppins(
+                        color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(height: 32),
@@ -70,7 +91,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     );
   }
 
-  Widget _buildInputField(String label, TextEditingController controller, IconData icon, {TextInputType? keyboardType}) {
+  Widget _buildInputField(
+      String label, TextEditingController controller, IconData icon,
+      {TextInputType? keyboardType}) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
@@ -79,7 +102,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         prefixIcon: Icon(icon, color: primaryBlue),
         filled: true,
         fillColor: surfaceBlue,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none),
       ),
     );
   }
@@ -89,13 +114,15 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     return Scaffold(
       backgroundColor: bgSurface,
       appBar: AppBar(
-        title: Text("Payment Methods", style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        title: Text("Payment Methods",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
+          icon:
+              Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
         ),
       ),
       body: SingleChildScrollView(
@@ -113,21 +140,23 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             ),
             const SizedBox(height: 16),
             ..._cards.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _buildCreditCard(
-                c['name']!,
-                c['number']!,
-                c['expiry']!,
-                c['type'] == "VISA" ? Colors.blue.shade800 : Colors.deepPurple.shade700,
-                c['type']!,
-              ),
-            )),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _buildCreditCard(
+                    c['name']!,
+                    c['number']!,
+                    c['expiry']!,
+                    c['type'] == "VISA"
+                        ? Colors.blue.shade800
+                        : Colors.deepPurple.shade700,
+                    c['type']!,
+                  ),
+                )),
             _buildAddCardButton(),
             const SizedBox(height: 48),
             Center(
               child: Column(
                 children: [
-                  const Icon(Icons.lock_outline_rounded, color: textMuted, size: 24),
+                  Icon(Icons.lock_outline_rounded, color: textMuted, size: 24),
                   const SizedBox(height: 8),
                   Text(
                     "Secure payment powered by BuZ Pay",
@@ -142,7 +171,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     );
   }
 
-  Widget _buildCreditCard(String name, String number, String expiry, Color color, String type) {
+  Widget _buildCreditCard(
+      String name, String number, String expiry, Color color, String type) {
     return Container(
       width: double.infinity,
       height: 200,
@@ -169,8 +199,13 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(Icons.credit_card_rounded, color: Colors.white, size: 32),
-              Text(type, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+              const Icon(Icons.credit_card_rounded,
+                  color: Colors.white, size: 32),
+              Text(type,
+                  style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18)),
             ],
           ),
           const Spacer(),
@@ -190,15 +225,21 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("CARD HOLDER", style: TextStyle(color: Colors.white70, fontSize: 10)),
-                  Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const Text("CARD HOLDER",
+                      style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text(name,
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("EXPIRES", style: TextStyle(color: Colors.white70, fontSize: 10)),
-                  Text(expiry, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const Text("EXPIRES",
+                      style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text(expiry,
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
               ),
             ],

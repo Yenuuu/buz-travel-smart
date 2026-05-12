@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -40,37 +41,64 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   List<LatLng> _polylineCoordinates = [];
   final Set<Polyline> _polylines = {};
   final Set<Marker> _markers = {};
+  final List<Map<String, dynamic>> _allStops = [];
+  final Map<String, Map<String, dynamic>> _activeBuses = {};
+  final Set<String> _joinedTripRooms = {};
+  String? _selectedActiveTripId;
   bool _showFallbackMap = false;
+  bool _hasInitialized = false;
+  bool _isLoadingActiveBuses = false;
+  String? _activeBusesError;
+  Timer? _activeBusesRefreshTimer;
 
   // BitmapDescriptor for custom marker
   BitmapDescriptor? _busIcon;
+  BitmapDescriptor? _selectedBusIcon;
+
+  bool get _isDiscoveryMode => tripSessionId == null;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (tripSessionId == null) {
-      final args =
-          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
-      if (args != null) {
-        tripSessionId = args['tripSessionId'];
-        busPlate = args['busPlate'];
-        routeName = args['routeName'];
-        fromStop = args['fromStop'];
-        toStop = args['toStop'];
-        fare = args['fare']?.toDouble();
-        _isBoardingConfirmed = args['isBoardingConfirmed'] ?? false;
+    if (_hasInitialized) return;
+    _hasInitialized = true;
 
-        _initScreen();
-      }
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    if (args != null) {
+      tripSessionId = args['tripSessionId'];
+      busPlate = args['busPlate'];
+      routeName = args['routeName'];
+      fromStop = args['fromStop'];
+      toStop = args['toStop'];
+      fare = args['fare']?.toDouble();
+      _isBoardingConfirmed = args['isBoardingConfirmed'] ?? false;
     }
+
+    _initScreen();
   }
 
   Future<void> _initScreen() async {
     await _loadBusIcon();
-    _setStopMarkers();
-    await _fetchInitialBusLocation();
-    _drawPolyline();
-    await _startUserLocationTracking();
+
+    if (_isDiscoveryMode) {
+      await Future.wait([
+        _fetchAllStops(),
+        _fetchActiveBuses(),
+      ]);
+      unawaited(_startUserLocationTracking());
+      _activeBusesRefreshTimer?.cancel();
+      _activeBusesRefreshTimer = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => unawaited(_fetchActiveBuses(showLoading: false)),
+      );
+    } else {
+      _setStopMarkers();
+      await _fetchInitialBusLocation();
+      _drawPolyline();
+      unawaited(_startUserLocationTracking());
+    }
+
     _connectSocket();
     unawaited(_checkGoogleMapReachability());
   }
@@ -91,8 +119,96 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   }
 
   Future<void> _loadBusIcon() async {
-    // In a real app we'd load a custom asset. Using default with azure hue for now to match the "blue bus icon" instruction as close as we can natively.
-    _busIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+    _busIcon = await _buildBusMarkerIcon(primaryBlue);
+    _selectedBusIcon = await _buildBusMarkerIcon(busOrange);
+  }
+
+  Future<BitmapDescriptor> _buildBusMarkerIcon(Color color) async {
+    const markerScale = 1.28;
+    const width = 116.0;
+    const height = 86.0;
+    final outputWidth = (width * markerScale).round();
+    final outputHeight = (height * markerScale).round();
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.scale(markerScale);
+
+    final shadowPaint = Paint()
+      ..color = Colors.black.withOpacity(0.18)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(width / 2, height - 12),
+        width: 68,
+        height: 15,
+      ),
+      shadowPaint,
+    );
+
+    final sidePath = Path()
+      ..moveTo(24, 28)
+      ..lineTo(88, 28)
+      ..lineTo(102, 44)
+      ..lineTo(94, 62)
+      ..lineTo(30, 62)
+      ..lineTo(16, 45)
+      ..close();
+    canvas.drawPath(sidePath, Paint()..color = color);
+
+    final topPath = Path()
+      ..moveTo(29, 18)
+      ..lineTo(79, 18)
+      ..lineTo(88, 28)
+      ..lineTo(24, 28)
+      ..close();
+    canvas.drawPath(
+        topPath, Paint()..color = Color.lerp(color, Colors.white, 0.28)!);
+
+    final frontPath = Path()
+      ..moveTo(88, 28)
+      ..lineTo(102, 44)
+      ..lineTo(94, 62)
+      ..lineTo(82, 50)
+      ..close();
+    canvas.drawPath(
+        frontPath, Paint()..color = Color.lerp(color, Colors.black, 0.18)!);
+
+    final windowPaint = Paint()..color = const Color(0xFFEAF6FF);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(30, 32, 20, 14), const Radius.circular(4)),
+      windowPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(55, 32, 20, 14), const Radius.circular(4)),
+      windowPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(81, 35, 11, 13), const Radius.circular(3)),
+      Paint()..color = const Color(0xFFDDF2FF),
+    );
+
+    final stripePaint = Paint()
+      ..color = Colors.white.withOpacity(0.82)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(30, 52), const Offset(75, 52), stripePaint);
+
+    final wheelPaint = Paint()..color = const Color(0xFF1B2130);
+    final hubPaint = Paint()..color = Colors.white;
+    for (final wheel in const [Offset(36, 62), Offset(80, 62)]) {
+      canvas.drawCircle(wheel, 9, wheelPaint);
+      canvas.drawCircle(wheel, 4, hubPaint);
+    }
+
+    final image = await recorder.endRecording().toImage(
+          outputWidth,
+          outputHeight,
+        );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
   }
 
   void _setStopMarkers() {
@@ -117,48 +233,124 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     }
   }
 
-  Future<void> _fetchInitialBusLocation() async {
+  Future<List<dynamic>> _fetchActiveTrips() async {
+    final response = await BackendClient.send(
+      (baseUrl) => http.get(Uri.parse('$baseUrl/api/trips/active')),
+    );
+    if (response.statusCode != 200) return [];
+
+    final data = jsonDecode(response.body);
+    if (data is List) return data;
+    if (data is Map && data['data'] is List) return data['data'] as List;
+    return [];
+  }
+
+  Future<void> _fetchAllStops() async {
     try {
       final response = await BackendClient.send(
-        (baseUrl) => http.get(Uri.parse('$baseUrl/api/trips/active')),
+        (baseUrl) => http.get(Uri.parse('$baseUrl/api/search/stops')),
       );
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final trips = data is List ? data : (data['data'] ?? []);
-        final myTrip = trips.firstWhere(
-            (t) =>
-                t['id'] == tripSessionId || t['tripSessionId'] == tripSessionId,
-            orElse: () => null);
+      if (response.statusCode != 200) return;
 
-        if (myTrip is Map) {
-          final lat = _readDouble(myTrip, [
-            'currentLatitude',
-            'currentLat',
-            'lastLat',
-            'latitude',
-            'lat',
-          ]);
-          final lng = _readDouble(myTrip, [
-            'currentLongitude',
-            'currentLng',
-            'lastLng',
-            'longitude',
-            'lng',
-          ]);
-          final speed = _readDouble(myTrip, [
-                'currentSpeedKmh',
-                'speedKmh',
-                'speed',
-              ]) ??
-              30.0;
+      final data = jsonDecode(response.body);
+      final stops = data is List ? data : (data['data'] ?? []);
+      if (stops is! List || !mounted) return;
 
-          if (lat != null && lng != null) {
-            _updateBusLocation(LatLng(lat, lng), speed);
-          }
+      setState(() {
+        _allStops
+          ..clear()
+          ..addAll(stops
+              .whereType<Map>()
+              .map((stop) => Map<String, dynamic>.from(stop)));
+        _syncSelectedRouteOverlay();
+      });
+    } catch (e) {
+      debugPrint('Error fetching stops for map: $e');
+    }
+  }
+
+  Future<void> _fetchInitialBusLocation() async {
+    try {
+      final trips = await _fetchActiveTrips();
+      final myTrip = trips.firstWhere(
+          (t) =>
+              t['id'] == tripSessionId || t['tripSessionId'] == tripSessionId,
+          orElse: () => null);
+
+      if (myTrip is Map) {
+        final lat = _readDouble(myTrip, [
+          'currentLatitude',
+          'currentLat',
+          'lastLat',
+          'latitude',
+          'lat',
+        ]);
+        final lng = _readDouble(myTrip, [
+          'currentLongitude',
+          'currentLng',
+          'lastLng',
+          'longitude',
+          'lng',
+        ]);
+        final speed = _readDouble(myTrip, [
+              'currentSpeedKmh',
+              'speedKmh',
+              'speed',
+            ]) ??
+            30.0;
+
+        if (lat != null && lng != null) {
+          _updateBusLocation(LatLng(lat, lng), speed);
         }
       }
     } catch (e) {
       debugPrint('Error fetching initial location: $e');
+    }
+  }
+
+  Future<void> _fetchActiveBuses({bool showLoading = true}) async {
+    if (showLoading && mounted) {
+      setState(() {
+        _isLoadingActiveBuses = true;
+        _activeBusesError = null;
+      });
+    }
+
+    try {
+      final trips = await _fetchActiveTrips();
+      final nextActiveBuses = <String, Map<String, dynamic>>{};
+      for (final trip in trips) {
+        if (trip is! Map) continue;
+        final id = _tripIdFromTrip(trip);
+        if (id == null) continue;
+        nextActiveBuses[id] = Map<String, dynamic>.from(trip);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _activeBuses
+          ..clear()
+          ..addAll(nextActiveBuses);
+        if (_selectedActiveTripId != null &&
+            !_activeBuses.containsKey(_selectedActiveTripId)) {
+          _selectedActiveTripId = null;
+        }
+        _isLoadingActiveBuses = false;
+        _activeBusesError = null;
+        _syncDiscoveryBusMarkers();
+        _syncSelectedRouteOverlay();
+      });
+
+      _joinActiveTripRooms();
+      _fitCameraToLiveLocations();
+    } catch (e) {
+      debugPrint('Error fetching active buses: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingActiveBuses = false;
+          _activeBusesError = 'Could not load active buses';
+        });
+      }
     }
   }
 
@@ -242,7 +434,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   void _connectSocket() {
     _socket = IO.io(
-        BASE_URL,
+        SOCKET_URL,
         IO.OptionBuilder()
             .setTransports(['websocket'])
             .disableAutoConnect()
@@ -252,14 +444,23 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     _socket!.onConnect((_) {
       debugPrint('Socket connected');
-      _socket!.emit('join-trip', {'tripSessionId': tripSessionId});
+      if (_isDiscoveryMode) {
+        _joinedTripRooms.clear();
+        _joinActiveTripRooms();
+      } else {
+        _socket!.emit('join-trip', {'tripSessionId': tripSessionId});
+      }
     });
 
     _socket!.on('location_update', _handleLocationEvent);
     _socket!.on('location', _handleLocationEvent);
 
     _socket!.on('journey_ended', (_) {
-      _showJourneyEndedDialog();
+      if (_isDiscoveryMode) {
+        unawaited(_fetchActiveBuses(showLoading: false));
+      } else {
+        _showJourneyEndedDialog();
+      }
     });
   }
 
@@ -287,6 +488,27 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ]) ??
         30.0;
 
+    if (_isDiscoveryMode) {
+      final tripId = _tripIdFromTrip(data);
+      if (tripId == null) return;
+
+      setState(() {
+        final existing = _activeBuses[tripId] ?? <String, dynamic>{};
+        _activeBuses[tripId] = {
+          ...existing,
+          ...Map<String, dynamic>.from(data),
+          'tripSessionId': tripId,
+          'currentLatitude': lat,
+          'currentLongitude': lng,
+          'currentSpeedKmh': speed,
+        };
+        _syncDiscoveryBusMarkers();
+        _syncSelectedRouteOverlay();
+      });
+      _fitCameraToLiveLocations();
+      return;
+    }
+
     _updateBusLocation(LatLng(lat, lng), speed);
   }
 
@@ -306,15 +528,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       if (fromStop != null) {
         final from = _latLngFromStop(fromStop);
         if (from != null) {
-        _etaMins = ETAService.calculateETA(newLoc.latitude, newLoc.longitude,
-            from.latitude, from.longitude, speedKmh);
+          _etaMins = ETAService.calculateETA(newLoc.latitude, newLoc.longitude,
+              from.latitude, from.longitude, speedKmh);
         }
       }
       if (toStop != null) {
         final to = _latLngFromStop(toStop);
         if (to != null) {
-        _journeyMins = ETAService.calculateETA(newLoc.latitude,
-            newLoc.longitude, to.latitude, to.longitude, speedKmh);
+          _journeyMins = ETAService.calculateETA(newLoc.latitude,
+              newLoc.longitude, to.latitude, to.longitude, speedKmh);
         }
       }
     });
@@ -338,6 +560,201 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _fitCameraToLiveLocations();
   }
 
+  String? _tripIdFromTrip(Map<dynamic, dynamic> trip) {
+    return trip['tripSessionId']?.toString() ?? trip['id']?.toString();
+  }
+
+  LatLng? _latLngFromTrip(Map<dynamic, dynamic> trip) {
+    final lat = _readDouble(trip, [
+      'currentLatitude',
+      'currentLat',
+      'lastLat',
+      'latitude',
+      'lat',
+    ]);
+    final lng = _readDouble(trip, [
+      'currentLongitude',
+      'currentLng',
+      'lastLng',
+      'longitude',
+      'lng',
+    ]);
+    if (lat == null || lng == null) return null;
+    if (lat == 0 && lng == 0) return null;
+    return LatLng(lat, lng);
+  }
+
+  String _busLabel(Map<dynamic, dynamic> bus) {
+    return bus['plateNumber']?.toString() ??
+        bus['busPlate']?.toString() ??
+        bus['bus']?['plateNumber']?.toString() ??
+        'Live Bus';
+  }
+
+  String _busSubtitle(Map<dynamic, dynamic> bus) {
+    final routeNumber = bus['routeNumber']?.toString() ??
+        bus['bus']?['route']?['routeNumber']?.toString();
+    final name = bus['routeName']?.toString() ??
+        bus['bus']?['route']?['name']?.toString() ??
+        'Active route';
+    return routeNumber == null ? name : 'Route $routeNumber - $name';
+  }
+
+  String? _routeIdFromBus(Map<dynamic, dynamic> bus) {
+    return bus['routeId']?.toString() ??
+        bus['bus']?['routeId']?.toString() ??
+        bus['bus']?['route']?['id']?.toString();
+  }
+
+  List<Map<String, dynamic>> _stopsForRoute(String? routeId) {
+    if (routeId == null) return [];
+    final stops = _allStops
+        .where((stop) => stop['routeId']?.toString() == routeId)
+        .toList();
+    stops.sort((a, b) {
+      final aSequence = (a['sequence'] as num?)?.toInt() ?? 0;
+      final bSequence = (b['sequence'] as num?)?.toInt() ?? 0;
+      return aSequence.compareTo(bSequence);
+    });
+    return stops;
+  }
+
+  double? _distanceKmFromUser(LatLng busLocation) {
+    final user = _userLocation;
+    if (user == null) return null;
+    return ETAService.haversineKm(
+      user.latitude,
+      user.longitude,
+      busLocation.latitude,
+      busLocation.longitude,
+    );
+  }
+
+  List<Map<String, dynamic>> _locatedActiveBuses() {
+    final buses = _activeBuses.values
+        .where((bus) => _latLngFromTrip(bus) != null)
+        .map((bus) => Map<String, dynamic>.from(bus))
+        .toList();
+
+    buses.sort((a, b) {
+      final aLocation = _latLngFromTrip(a);
+      final bLocation = _latLngFromTrip(b);
+      final aDistance =
+          aLocation == null ? double.infinity : _distanceKmFromUser(aLocation);
+      final bDistance =
+          bLocation == null ? double.infinity : _distanceKmFromUser(bLocation);
+      return (aDistance ?? double.infinity)
+          .compareTo(bDistance ?? double.infinity);
+    });
+
+    return buses;
+  }
+
+  LatLng? _firstLocatedActiveBusLocation() {
+    for (final bus in _activeBuses.values) {
+      final location = _latLngFromTrip(bus);
+      if (location != null) return location;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _selectedActiveBus() {
+    final tripId = _selectedActiveTripId;
+    if (tripId == null) return null;
+    return _activeBuses[tripId];
+  }
+
+  void _joinActiveTripRooms() {
+    final socket = _socket;
+    if (socket == null || socket.connected != true) return;
+
+    for (final tripId in _activeBuses.keys) {
+      if (_joinedTripRooms.add(tripId)) {
+        socket.emit('join-trip', {'tripSessionId': tripId});
+      }
+    }
+  }
+
+  void _syncDiscoveryBusMarkers() {
+    _markers.removeWhere((m) => m.markerId.value.startsWith('active-bus-'));
+    for (final entry in _activeBuses.entries) {
+      final location = _latLngFromTrip(entry.value);
+      if (location == null) continue;
+      final isSelected = entry.key == _selectedActiveTripId;
+
+      _markers.add(Marker(
+        markerId: MarkerId('active-bus-${entry.key}'),
+        position: location,
+        infoWindow: InfoWindow(
+          title: _busLabel(entry.value),
+          snippet: _busSubtitle(entry.value),
+        ),
+        onTap: () => _selectActiveBus(entry.key),
+        zIndex: isSelected ? 3 : 2,
+        icon: (isSelected ? _selectedBusIcon : _busIcon) ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+      ));
+    }
+  }
+
+  void _selectActiveBus(String tripId) {
+    final bus = _activeBuses[tripId];
+    if (bus == null) return;
+    final location = _latLngFromTrip(bus);
+
+    setState(() {
+      _selectedActiveTripId = tripId;
+      _syncDiscoveryBusMarkers();
+      _syncSelectedRouteOverlay();
+    });
+
+    if (location != null) {
+      _mapController?.animateCamera(CameraUpdate.newLatLngZoom(location, 15.5));
+    }
+  }
+
+  void _syncSelectedRouteOverlay() {
+    _markers.removeWhere((m) => m.markerId.value.startsWith('route-stop-'));
+    _polylines.removeWhere(
+      (p) => p.polylineId == const PolylineId('selected-active-route'),
+    );
+
+    final selectedBus = _selectedActiveTripId == null
+        ? null
+        : _activeBuses[_selectedActiveTripId];
+    final routeStops = _stopsForRoute(
+      selectedBus == null ? null : _routeIdFromBus(selectedBus),
+    );
+    final routePoints = routeStops
+        .map((stop) => _latLngFromStop(stop))
+        .whereType<LatLng>()
+        .toList();
+
+    if (routePoints.length >= 2) {
+      _polylines.add(Polyline(
+        polylineId: const PolylineId('selected-active-route'),
+        color: busOrange,
+        width: 7,
+        points: routePoints,
+        patterns: [PatternItem.dash(24), PatternItem.gap(8)],
+      ));
+    }
+
+    for (final stop in routeStops) {
+      final location = _latLngFromStop(stop);
+      if (location == null) continue;
+      final stopId = stop['id']?.toString() ??
+          '${location.latitude}-${location.longitude}';
+      _markers.add(Marker(
+        markerId: MarkerId('route-stop-$stopId'),
+        position: location,
+        infoWindow: InfoWindow(title: stop['name']?.toString() ?? 'Bus stop'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
+        zIndex: 1,
+      ));
+    }
+  }
+
   void _fitCameraToLiveLocations() {
     final controller = _mapController;
     if (controller == null) return;
@@ -346,6 +763,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       ..._polylineCoordinates,
       if (_userLocation != null) _userLocation!,
       if (_busLocation != null) _busLocation!,
+      if (_isDiscoveryMode)
+        ..._activeBuses.values.map(_latLngFromTrip).whereType<LatLng>(),
+      if (_isDiscoveryMode && _selectedActiveTripId != null)
+        ..._stopsForRoute(_routeIdFromBus(_activeBuses[_selectedActiveTripId]!))
+            .map(_latLngFromStop)
+            .whereType<LatLng>(),
     ];
 
     if (points.isEmpty) return;
@@ -412,6 +835,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   @override
   void dispose() {
     _userLocationStream?.cancel();
+    _activeBusesRefreshTimer?.cancel();
     _socket?.disconnect();
     _socket?.dispose();
     _mapController?.dispose();
@@ -421,10 +845,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     // Initial camera position centers on fromStop or a fallback
-    final initialTarget = _latLngFromStop(fromStop) ??
-        _latLngFromStop(toStop) ??
-        _busLocation ??
-        const LatLng(6.9271, 79.8612);
+    final initialTarget = _isDiscoveryMode
+        ? (_userLocation ??
+            _firstLocatedActiveBusLocation() ??
+            const LatLng(6.9271, 79.8612))
+        : (_latLngFromStop(fromStop) ??
+            _latLngFromStop(toStop) ??
+            _busLocation ??
+            const LatLng(6.9271, 79.8612));
     final initialCameraPos = CameraPosition(target: initialTarget, zoom: 14);
 
     return Scaffold(
@@ -435,7 +863,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           children: [
             Image.asset('assets/images/buz_logo.png', width: 28, height: 28),
             const SizedBox(width: 8),
-            Text('Live Tracking',
+            Text(_isDiscoveryMode ? 'Track Buses' : 'Live Tracking',
                 style: GoogleFonts.poppins(
                     fontWeight: FontWeight.w700, color: textDark)),
           ],
@@ -452,88 +880,19 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               color: surfaceBlue,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.arrow_back_ios_new_rounded,
+            child: Icon(Icons.arrow_back_ios_new_rounded,
                 color: textDark, size: 18),
           ),
         ),
       ),
-      body: tripSessionId == null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: primaryBlue.withOpacity(0.05),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.location_searching_rounded,
-                        size: 48, color: primaryBlue.withOpacity(0.5)),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Trip Session Not Found',
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'We couldn\'t find a valid trip session to track.',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 12),
-                    ),
-                    child: Text(
-                      'Go Back',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
+      body: _isDiscoveryMode
+          ? _buildDiscoveryMode(initialCameraPos)
           : Stack(
               children: [
-                if (_showFallbackMap)
-                  _FallbackTrackingMap(
-                    fromStop: _latLngFromStop(fromStop),
-                    toStop: _latLngFromStop(toStop),
-                    busLocation: _busLocation,
-                    userLocation: _userLocation,
-                    routeName: routeName,
-                    busPlate: busPlate,
-                  )
-                else
-                  GoogleMap(
-                    initialCameraPosition: initialCameraPos,
-                    markers: _markers,
-                    polylines: _polylines,
-                    myLocationEnabled: true,
-                    onMapCreated: (controller) {
-                      _mapController = controller;
-                      _fitCameraToLiveLocations();
-                    },
-                    // Pad bottom so the Google logo and markers aren't hidden by the sheet
-                    padding: const EdgeInsets.only(bottom: 250),
-                  ),
+                _buildMapLayer(
+                  initialCameraPos,
+                  const EdgeInsets.only(bottom: 250),
+                ),
 
                 // White rounded bottom panel covering roughly 35%
                 DraggableScrollableSheet(
@@ -543,7 +902,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   builder: (BuildContext context,
                       ScrollController scrollController) {
                     return Container(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: bgWhite,
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(24),
@@ -756,6 +1115,480 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
+  Widget _buildMapLayer(
+    CameraPosition initialCameraPos,
+    EdgeInsets mapPadding,
+  ) {
+    if (_showFallbackMap) {
+      return _FallbackTrackingMap(
+        fromStop: _latLngFromStop(fromStop),
+        toStop: _latLngFromStop(toStop),
+        busLocation: _busLocation,
+        userLocation: _userLocation,
+        activeBusLocations: _isDiscoveryMode
+            ? _activeBuses.values
+                .map(_latLngFromTrip)
+                .whereType<LatLng>()
+                .toList()
+            : const [],
+        routeName: _isDiscoveryMode ? 'Running buses nearby' : routeName,
+        busPlate: busPlate,
+      );
+    }
+
+    return GoogleMap(
+      initialCameraPosition: initialCameraPos,
+      markers: _markers,
+      polylines: _polylines,
+      myLocationEnabled: true,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      onMapCreated: (controller) {
+        _mapController = controller;
+        _fitCameraToLiveLocations();
+      },
+      padding: mapPadding,
+    );
+  }
+
+  Widget _buildDiscoveryMode(CameraPosition initialCameraPos) {
+    final activeBuses = _locatedActiveBuses();
+    final selectedBus = _selectedActiveBus();
+
+    return Stack(
+      children: [
+        _buildMapLayer(
+          initialCameraPos,
+          const EdgeInsets.only(bottom: 260, top: 78),
+        ),
+        Positioned(
+          top: 16,
+          left: 16,
+          right: 16,
+          child: _buildDiscoverySearchBar(activeBuses.length),
+        ),
+        Positioned(
+          right: 16,
+          bottom: 276,
+          child: _buildMapActionButton(
+            icon: Icons.my_location_rounded,
+            onTap: () {
+              final location = _userLocation;
+              if (location == null || _mapController == null) return;
+              _mapController!.animateCamera(
+                CameraUpdate.newLatLngZoom(location, 15),
+              );
+            },
+          ),
+        ),
+        DraggableScrollableSheet(
+          initialChildSize: 0.32,
+          minChildSize: 0.22,
+          maxChildSize: 0.58,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: bgWhite,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black12, blurRadius: 12),
+                ],
+              ),
+              child: ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Running buses around you',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: textDark,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh',
+                        onPressed: _isLoadingActiveBuses
+                            ? null
+                            : () => unawaited(_fetchActiveBuses()),
+                        icon: const Icon(Icons.refresh_rounded),
+                        color: primaryBlue,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    activeBuses.isEmpty
+                        ? 'Buses appear here once drivers start live tracking.'
+                        : '${activeBuses.length} active bus${activeBuses.length == 1 ? '' : 'es'} with live location',
+                    style: GoogleFonts.inter(fontSize: 13, color: textMuted),
+                  ),
+                  const SizedBox(height: 16),
+                  if (selectedBus != null) ...[
+                    _buildSelectedBusDetails(selectedBus),
+                    const SizedBox(height: 14),
+                  ],
+                  if (_isLoadingActiveBuses && activeBuses.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: primaryBlue,
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    )
+                  else if (_activeBusesError != null && activeBuses.isEmpty)
+                    _buildDiscoveryMessage(
+                      Icons.wifi_off_rounded,
+                      _activeBusesError!,
+                    )
+                  else if (activeBuses.isEmpty)
+                    _buildDiscoveryMessage(
+                      Icons.directions_bus_filled_outlined,
+                      'No running buses with location yet',
+                    )
+                  else
+                    ...activeBuses.map(_buildActiveBusTile),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSelectedBusDetails(Map<String, dynamic> bus) {
+    final routeStops = _stopsForRoute(_routeIdFromBus(bus));
+    final location = _latLngFromTrip(bus);
+    final distance = location == null ? null : _distanceKmFromUser(location);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: primaryGradient,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: primaryBlue.withOpacity(0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.directions_bus_filled_rounded,
+                    color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _busLabel(bus),
+                      style: GoogleFonts.poppins(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      _busSubtitle(bus),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: Colors.white.withOpacity(0.78),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _selectedBusMetric(
+                Icons.alt_route_rounded,
+                '${routeStops.length} stops',
+              ),
+              const SizedBox(width: 10),
+              _selectedBusMetric(
+                Icons.near_me_rounded,
+                distance == null
+                    ? 'Live now'
+                    : '${distance.toStringAsFixed(distance < 10 ? 1 : 0)} km',
+              ),
+            ],
+          ),
+          if (routeStops.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              '${routeStops.first['name']} to ${routeStops.last['name']}',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _selectedBusMetric(IconData icon, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 17),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                value,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscoverySearchBar(int activeCount) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(Icons.search_rounded, color: textMuted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Find a bus near me',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: textDark,
+                    ),
+                  ),
+                  Text(
+                    activeCount == 0
+                        ? 'Waiting for live buses'
+                        : '$activeCount live on the map',
+                    style: GoogleFonts.inter(fontSize: 12, color: textMuted),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: primaryGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child:
+                  const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapActionButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: bgWhite,
+      borderRadius: BorderRadius.circular(14),
+      elevation: 4,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Icon(icon, color: primaryBlue, size: 22),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscoveryMessage(IconData icon, String message) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: [
+          Icon(icon, color: textMuted.withOpacity(0.55), size: 38),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: textMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveBusTile(Map<String, dynamic> bus) {
+    final location = _latLngFromTrip(bus);
+    final distance = location == null ? null : _distanceKmFromUser(location);
+    final speed = _readDouble(bus, ['currentSpeedKmh', 'speedKmh', 'speed']);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: primaryBlue.withOpacity(0.10)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: location == null
+            ? null
+            : () {
+                final tripId = _tripIdFromTrip(bus);
+                if (tripId != null) _selectActiveBus(tripId);
+                _mapController?.animateCamera(
+                  CameraUpdate.newLatLngZoom(location, 16),
+                );
+              },
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: primaryGradient,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.directions_bus_filled_rounded,
+                  color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _busLabel(bus),
+                    style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: textDark,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _busSubtitle(bus),
+                    style: GoogleFonts.inter(fontSize: 12, color: textMuted),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  distance == null
+                      ? '-- km'
+                      : '${distance.toStringAsFixed(distance < 10 ? 1 : 0)} km',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: primaryBlue,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  speed == null ? 'LIVE' : '${speed.toStringAsFixed(0)} km/h',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: successGreen,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _infoChip({
     required IconData icon,
     required String label,
@@ -810,6 +1643,7 @@ class _FallbackTrackingMap extends StatelessWidget {
   final LatLng? toStop;
   final LatLng? busLocation;
   final LatLng? userLocation;
+  final List<LatLng> activeBusLocations;
   final String? routeName;
   final String? busPlate;
 
@@ -818,6 +1652,7 @@ class _FallbackTrackingMap extends StatelessWidget {
     required this.toStop,
     required this.busLocation,
     required this.userLocation,
+    this.activeBusLocations = const [],
     required this.routeName,
     required this.busPlate,
   });
@@ -835,6 +1670,7 @@ class _FallbackTrackingMap extends StatelessWidget {
                 toStop: toStop,
                 busLocation: busLocation,
                 userLocation: userLocation,
+                activeBusLocations: activeBusLocations,
               ),
             ),
           ),
@@ -903,12 +1739,14 @@ class _FallbackMapPainter extends CustomPainter {
   final LatLng? toStop;
   final LatLng? busLocation;
   final LatLng? userLocation;
+  final List<LatLng> activeBusLocations;
 
   _FallbackMapPainter({
     required this.fromStop,
     required this.toStop,
     required this.busLocation,
     required this.userLocation,
+    required this.activeBusLocations,
   });
 
   @override
@@ -918,6 +1756,7 @@ class _FallbackMapPainter extends CustomPainter {
       if (toStop != null) toStop!,
       if (busLocation != null) busLocation!,
       if (userLocation != null) userLocation!,
+      ...activeBusLocations,
     ];
 
     _paintBackground(canvas, size);
@@ -967,6 +1806,17 @@ class _FallbackMapPainter extends CustomPainter {
         'BUS',
       );
     }
+    for (final activeBus in activeBusLocations) {
+      final offset = pointByValue[activeBus];
+      if (offset == null) continue;
+      _drawMarker(
+        canvas,
+        offset,
+        primaryBlue,
+        Icons.directions_bus,
+        'BUS',
+      );
+    }
   }
 
   void _paintBackground(Canvas canvas, Size size) {
@@ -974,10 +1824,12 @@ class _FallbackMapPainter extends CustomPainter {
       ..color = Colors.white.withOpacity(0.45)
       ..strokeWidth = 1;
     for (double x = -size.height; x < size.width; x += 56) {
-      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), paint);
+      canvas.drawLine(
+          Offset(x, 0), Offset(x + size.height, size.height), paint);
     }
     for (double x = 0; x < size.width + size.height; x += 72) {
-      canvas.drawLine(Offset(x, 0), Offset(x - size.height, size.height), paint);
+      canvas.drawLine(
+          Offset(x, 0), Offset(x - size.height, size.height), paint);
     }
   }
 
@@ -1074,6 +1926,7 @@ class _FallbackMapPainter extends CustomPainter {
     return oldDelegate.fromStop != fromStop ||
         oldDelegate.toStop != toStop ||
         oldDelegate.busLocation != busLocation ||
-        oldDelegate.userLocation != userLocation;
+        oldDelegate.userLocation != userLocation ||
+        oldDelegate.activeBusLocations != activeBusLocations;
   }
 }

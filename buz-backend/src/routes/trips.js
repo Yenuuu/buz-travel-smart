@@ -119,7 +119,7 @@ router.get('/active', async (req, res) => {
       include: {
         bus: {
           include: {
-            route: { select: { routeNumber: true, name: true } },
+            route: { select: { id: true, routeNumber: true, name: true } },
           },
         },
         driver: { select: { id: true, name: true } },
@@ -131,6 +131,7 @@ router.get('/active', async (req, res) => {
       tripSessionId: s.id,
       busId: s.busId,
       plateNumber: s.bus.plateNumber,
+      routeId: s.bus.routeId,
       routeNumber: s.bus.route.routeNumber,
       routeName: s.bus.route.name,
       currentLatitude: s.currentLatitude,
@@ -145,7 +146,9 @@ router.get('/active', async (req, res) => {
       bus: {
         id: s.busId,
         plateNumber: s.bus.plateNumber,
+        routeId: s.bus.routeId,
         route: {
+          id: s.bus.route.id,
           routeNumber: s.bus.route.routeNumber,
           name: s.bus.route.name,
         },

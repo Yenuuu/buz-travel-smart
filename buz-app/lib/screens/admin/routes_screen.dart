@@ -26,7 +26,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
     setState(() => _isLoading = true);
     try {
       final res = await _api.get('/api/admin/routes');
-      if (mounted) setState(() { _routes = res; _isLoading = false; });
+      if (mounted)
+        setState(() {
+          _routes = res;
+          _isLoading = false;
+        });
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -41,14 +45,21 @@ class _RoutesScreenState extends State<RoutesScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 24),
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              left: 24,
+              right: 24,
+              top: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Add New Route', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text('Add New Route',
+                  style: GoogleFonts.poppins(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               _buildField('Route Number (e.g. 138)', numCtrl),
               const SizedBox(height: 12),
@@ -60,25 +71,36 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: isSaving ? null : () async {
-                    if (numCtrl.text.isEmpty || nameCtrl.text.isEmpty) return;
-                    setS(() => isSaving = true);
-                    try {
-                      await _api.post('/api/admin/routes', {
-                        'routeNumber': numCtrl.text,
-                        'name': nameCtrl.text,
-                        'description': descCtrl.text,
-                      });
-                      if (mounted) {
-                        Navigator.pop(ctx);
-                        _fetchRoutes();
-                      }
-                    } catch (e) {
-                      setS(() => isSaving = false);
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: isSaving ? const CircularProgressIndicator(color: Colors.white) : Text('CREATE ROUTE', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          if (numCtrl.text.isEmpty || nameCtrl.text.isEmpty)
+                            return;
+                          setS(() => isSaving = true);
+                          try {
+                            await _api.post('/api/admin/routes', {
+                              'routeNumber': numCtrl.text,
+                              'name': nameCtrl.text,
+                              'description': descCtrl.text,
+                            });
+                            if (mounted) {
+                              Navigator.pop(ctx);
+                              _fetchRoutes();
+                            }
+                          } catch (e) {
+                            setS(() => isSaving = false);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryBlue,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12))),
+                  child: isSaving
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : Text('CREATE ROUTE',
+                          style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -89,7 +111,8 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  Widget _buildField(String label, TextEditingController ctrl, {int lines = 1}) {
+  Widget _buildField(String label, TextEditingController ctrl,
+      {int lines = 1}) {
     return TextField(
       controller: ctrl,
       maxLines: lines,
@@ -98,7 +121,9 @@ class _RoutesScreenState extends State<RoutesScreen> {
         labelStyle: GoogleFonts.inter(fontSize: 13, color: textMuted),
         filled: true,
         fillColor: surfaceBlue,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none),
       ),
     );
   }
@@ -107,21 +132,26 @@ class _RoutesScreenState extends State<RoutesScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
         height: MediaQuery.of(context).size.height * 0.7,
         child: Column(
           children: [
-            Text('Fares: ${route['routeNumber']}', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Fares: ${route['routeNumber']}',
+                style: GoogleFonts.poppins(
+                    fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             Expanded(
               child: FutureBuilder<dynamic>(
                 future: _api.get('/api/admin/routes/${route['id']}/fares'),
                 builder: (ctx, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                  if (!snap.hasData || (snap.data as List).isEmpty) return const Center(child: Text('No fares configured'));
-                  
+                  if (snap.connectionState == ConnectionState.waiting)
+                    return const Center(child: CircularProgressIndicator());
+                  if (!snap.hasData || (snap.data as List).isEmpty)
+                    return const Center(child: Text('No fares configured'));
+
                   final fares = snap.data as List;
                   return ListView.builder(
                     itemCount: fares.length,
@@ -130,11 +160,21 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: surfaceBlue, borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(
+                            color: surfaceBlue,
+                            borderRadius: BorderRadius.circular(10)),
                         child: Row(
                           children: [
-                            Expanded(child: Text('${f['fromStop']['name']} → ${f['toStop']['name']}', style: GoogleFonts.inter(fontSize: 13))),
-                            Text('LKR ${f['basePrice'].toStringAsFixed(0)} (+AC: ${f['acSurcharge'].toStringAsFixed(0)})', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: successGreen)),
+                            Expanded(
+                                child: Text(
+                                    '${f['fromStop']['name']} → ${f['toStop']['name']}',
+                                    style: GoogleFonts.inter(fontSize: 13))),
+                            Text(
+                                'LKR ${f['basePrice'].toStringAsFixed(0)} (+AC: ${f['acSurcharge'].toStringAsFixed(0)})',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: successGreen)),
                           ],
                         ),
                       );
@@ -154,11 +194,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
     return Scaffold(
       backgroundColor: surfaceBlue,
       appBar: PortalAppBar(title: 'Routes & Fares'),
-      body: _isLoading ? const Center(child: CircularProgressIndicator()) : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _routes.length,
-        itemBuilder: (ctx, i) => _buildRouteCard(_routes[i]),
-      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _routes.length,
+              itemBuilder: (ctx, i) => _buildRouteCard(_routes[i]),
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddRouteSheet,
         backgroundColor: primaryBlue,
@@ -169,33 +211,54 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
   Widget _buildRouteCard(dynamic route) {
     final stops = (route['stops'] as List? ?? []);
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(color: bgWhite, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: bgWhite, borderRadius: BorderRadius.circular(16)),
       child: ExpansionTile(
         title: Row(
           children: [
-            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: primaryBlue, borderRadius: BorderRadius.circular(6)), child: Text(route['routeNumber'], style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13))),
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                    color: primaryBlue, borderRadius: BorderRadius.circular(6)),
+                child: Text(route['routeNumber'],
+                    style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13))),
             const SizedBox(width: 12),
-            Expanded(child: Text(route['name'], style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 15))),
+            Expanded(
+                child: Text(route['name'],
+                    style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.bold, fontSize: 15))),
           ],
         ),
         childrenPadding: const EdgeInsets.all(16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('STOPS', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: textMuted, fontSize: 12, letterSpacing: 1)),
+          Text('STOPS',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  color: textMuted,
+                  fontSize: 12,
+                  letterSpacing: 1)),
           const SizedBox(height: 8),
           ...stops.map((s) => Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              children: [
-                CircleAvatar(radius: 10, backgroundColor: surfaceBlue, child: Text(s['sequence'].toString(), style: const TextStyle(fontSize: 10, color: textMuted))),
-                const SizedBox(width: 10),
-                Text(s['name'], style: GoogleFonts.inter(fontSize: 14)),
-              ],
-            ),
-          )),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                        radius: 10,
+                        backgroundColor: surfaceBlue,
+                        child: Text(s['sequence'].toString(),
+                            style: TextStyle(fontSize: 10, color: textMuted))),
+                    const SizedBox(width: 10),
+                    Text(s['name'], style: GoogleFonts.inter(fontSize: 14)),
+                  ],
+                ),
+              )),
           const Divider(height: 24),
           SizedBox(
             width: double.infinity,
@@ -203,7 +266,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
               onPressed: () => _showFares(route),
               icon: const Icon(Icons.payments_outlined, size: 16),
               label: const Text('VIEW FARES'),
-              style: OutlinedButton.styleFrom(foregroundColor: primaryBlue, side: const BorderSide(color: primaryBlue), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: primaryBlue,
+                  side: const BorderSide(color: primaryBlue),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8))),
             ),
           ),
         ],

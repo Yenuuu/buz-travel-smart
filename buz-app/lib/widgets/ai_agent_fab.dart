@@ -8,7 +8,7 @@ class AiAgentFab extends StatelessWidget {
   Widget build(BuildContext context) {
     return FloatingActionButton(
       onPressed: () => Navigator.pushNamed(context, '/chatbot'),
-      backgroundColor: Colors.white,
+      backgroundColor: bgWhite,
       elevation: 8,
       shape: const CircleBorder(),
       child: Container(

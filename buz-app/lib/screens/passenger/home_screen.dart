@@ -8,6 +8,7 @@ import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/geofencing_service.dart';
+import '../../services/theme_service.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/ai_agent_fab.dart';
 import '../sos_screen.dart';
@@ -43,6 +44,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
 
   AnimationController? _headerAnimCtrl;
   Animation<double>? _headerFadeAnim;
+
+  bool get _isDarkMode => ThemeService.instance.isDarkMode;
+  Color get _pageBg => _isDarkMode ? const Color(0xFF0F172A) : bgSurface;
+  Color get _surfaceColor => _isDarkMode ? const Color(0xFF111827) : bgWhite;
+  Color get _softSurfaceColor =>
+      _isDarkMode ? const Color(0xFF1E293B) : surfaceBlue;
+  Color get _primaryTextColor =>
+      _isDarkMode ? const Color(0xFFF8FAFC) : textDark;
+  Color get _secondaryTextColor =>
+      _isDarkMode ? const Color(0xFFCBD5E1) : textMuted;
+  Color get _dividerColor =>
+      _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
 
   @override
   void initState() {
@@ -295,63 +308,67 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: bgSurface,
-      drawer: const AppDrawer(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Top App Bar ─────────────────────────────────────────────
-            _buildTopBar(),
+    return AnimatedBuilder(
+      animation: ThemeService.instance,
+      builder: (context, _) => Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: _pageBg,
+        drawer: const AppDrawer(),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // ── Top App Bar ─────────────────────────────────────────────
+              _buildTopBar(),
 
-            // ── Scrollable body ─────────────────────────────────────────
-            Expanded(
-              child: FadeTransition(
-                opacity: _headerFadeAnim ?? const AlwaysStoppedAnimation(1.0),
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Greeting ──────────────────────────────────────
-                      _buildGreeting(),
+              // ── Scrollable body ─────────────────────────────────────────
+              Expanded(
+                child: FadeTransition(
+                  opacity: _headerFadeAnim ?? const AlwaysStoppedAnimation(1.0),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Greeting ──────────────────────────────────────
+                        _buildGreeting(),
 
-                      // ── Search bar ────────────────────────────────────
-                      _buildSearchBar(),
+                        // ── Search bar ────────────────────────────────────
+                        _buildSearchBar(),
 
-                      const SizedBox(height: 24),
+                        const SizedBox(height: 24),
 
-                      // ── Nearby Bus Stops ──────────────────────────────
-                      _buildSectionHeader('Nearby Bus Stops', onSeeAll: null),
-                      const SizedBox(height: 12),
-                      _buildNearbyStopsRow(),
+                        // ── Nearby Bus Stops ──────────────────────────────
+                        _buildSectionHeader('Nearby Bus Stops', onSeeAll: null),
+                        const SizedBox(height: 12),
+                        _buildNearbyStopsRow(),
 
-                      const SizedBox(height: 24),
+                        const SizedBox(height: 24),
 
-                      // ── Available Buses ───────────────────────────────
-                      _buildSectionHeader('Available Buses',
-                          onSeeAll: _isLoadingStops ? null : _openSearchSheet),
-                      const SizedBox(height: 12),
-                      _buildBusList(),
-                      const SizedBox(height: 32),
-                    ],
+                        // ── Available Buses ───────────────────────────────
+                        _buildSectionHeader('Available Buses',
+                            onSeeAll:
+                                _isLoadingStops ? null : _openSearchSheet),
+                        const SizedBox(height: 12),
+                        _buildBusList(),
+                        const SizedBox(height: 32),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        floatingActionButton: const AiAgentFab(),
+        bottomNavigationBar: _buildBottomNav(),
       ),
-      floatingActionButton: const AiAgentFab(),
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
   // ── Top App Bar ─────────────────────────────────────────────────────────────
   Widget _buildTopBar() {
     return Container(
-      color: bgWhite,
+      color: _surfaceColor,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
@@ -362,10 +379,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: surfaceBlue,
+                color: _softSurfaceColor,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.menu_rounded, color: textDark, size: 22),
+              child:
+                  Icon(Icons.menu_rounded, color: _primaryTextColor, size: 22),
             ),
           ),
 
@@ -384,10 +402,31 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: textDark,
-                      letterSpacing: -0.5,
+                      color: _primaryTextColor,
                     )),
               ],
+            ),
+          ),
+
+          GestureDetector(
+            onTap: () async {
+              await ThemeService.instance.setDarkMode(!_isDarkMode);
+              if (mounted) setState(() {});
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 40,
+              height: 40,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: _softSurfaceColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                _isDarkMode ? Icons.dark_mode_rounded : Icons.wb_sunny_rounded,
+                color: _isDarkMode ? primaryLightBlue : warningAmber,
+                size: 21,
+              ),
             ),
           ),
 
@@ -436,7 +475,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             '${_greeting()},',
             style: GoogleFonts.inter(
               fontSize: 15,
-              color: textMuted,
+              color: _secondaryTextColor,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -446,7 +485,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             style: GoogleFonts.poppins(
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: textDark,
+              color: _primaryTextColor,
               height: 1.1,
             ),
             overflow: TextOverflow.ellipsis,
@@ -455,7 +494,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           const SizedBox(height: 4),
           Text(
             _greetingSubtitle(),
-            style: GoogleFonts.inter(fontSize: 14, color: textMuted),
+            style: GoogleFonts.inter(fontSize: 14, color: _secondaryTextColor),
           ),
         ],
       ),
@@ -471,7 +510,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         child: Container(
           height: 56,
           decoration: BoxDecoration(
-            color: bgWhite,
+            color: _surfaceColor,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -484,14 +523,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           child: Row(
             children: [
               const SizedBox(width: 16),
-              const Icon(Icons.search_rounded, color: textMuted, size: 22),
+              Icon(Icons.search_rounded, color: _secondaryTextColor, size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Where do you want to go?',
                   style: GoogleFonts.inter(
                     fontSize: 15,
-                    color: textMuted,
+                    color: _secondaryTextColor,
                   ),
                 ),
               ),
@@ -524,7 +563,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               style: GoogleFonts.poppins(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: textDark,
+                color: _primaryTextColor,
               )),
           if (onSeeAll != null)
             GestureDetector(
@@ -543,7 +582,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
 
   // ── Nearby Stops Row ───────────────────────────────────────────────────────
   Widget _buildNearbyStopsRow() {
-    if (_isLoadingNearest) {
+    if (_isLoadingNearest && _allStops.isEmpty) {
       return const SizedBox(
         height: 72,
         child: Center(
@@ -560,7 +599,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           children: [
             Expanded(
               child: Text(_stopsError ?? 'No stops found',
-                  style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+                  style: GoogleFonts.inter(
+                      fontSize: 13, color: _secondaryTextColor)),
             ),
             TextButton(
               onPressed: () => unawaited(_loadAllStops()),
@@ -580,6 +620,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         itemCount: stops.length,
         itemBuilder: (context, i) {
           final stop = stops[i];
+          final bool isSelected = stop['id'] == _selectedFromStopId;
           final bool isNearest = stop['id'] == _nearestStopId;
           return GestureDetector(
             onTap: () {
@@ -590,16 +631,16 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               margin: const EdgeInsets.only(right: 10, bottom: 4, top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                gradient: isNearest ? primaryGradient : null,
-                color: isNearest ? null : bgWhite,
+                gradient: isSelected ? primaryGradient : null,
+                color: isSelected ? null : _surfaceColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isNearest ? Colors.transparent : Colors.grey.shade100,
+                  color: isSelected ? Colors.transparent : _dividerColor,
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: isNearest
+                    color: isSelected
                         ? primaryBlue.withOpacity(0.3)
                         : Colors.black.withOpacity(0.04),
                     blurRadius: 15,
@@ -616,7 +657,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     children: [
                       Icon(Icons.location_on_rounded,
                           size: 13,
-                          color: isNearest
+                          color: isSelected
                               ? Colors.white.withOpacity(0.9)
                               : primaryBlue),
                       const SizedBox(width: 4),
@@ -625,17 +666,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isNearest ? Colors.white : textDark,
+                          color: isSelected ? Colors.white : _primaryTextColor,
                         ),
                       ),
                     ],
                   ),
-                  if (isNearest) ...[
+                  if (isNearest || isSelected) ...[
                     const SizedBox(height: 2),
-                    Text('Nearest',
+                    Text(isNearest ? 'Nearest' : 'Selected',
                         style: GoogleFonts.inter(
                           fontSize: 10,
-                          color: Colors.white.withOpacity(0.75),
+                          color: isSelected
+                              ? Colors.white.withOpacity(0.75)
+                              : _secondaryTextColor,
                         )),
                   ],
                 ],
@@ -683,7 +726,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: bgWhite,
+        color: _surfaceColor,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -698,10 +741,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         children: [
           Text('Plan Your Journey',
               style: GoogleFonts.poppins(
-                  fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryTextColor)),
           const SizedBox(height: 6),
           Text('Select your destination stop to find available buses.',
-              style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+              style:
+                  GoogleFonts.inter(fontSize: 13, color: _secondaryTextColor)),
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -740,17 +786,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: bgWhite,
+          color: _surfaceColor,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
             Icon(Icons.directions_bus_outlined,
-                size: 52, color: textMuted.withOpacity(0.4)),
+                size: 52, color: _secondaryTextColor.withOpacity(0.4)),
             const SizedBox(height: 12),
             Text(msg,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 14, color: textMuted)),
+                style: GoogleFonts.inter(
+                    fontSize: 14, color: _secondaryTextColor)),
           ],
         ),
       ),
@@ -769,7 +816,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: bgWhite,
+        color: _surfaceColor,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -833,12 +880,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                             style: GoogleFonts.poppins(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
-                              color: textDark,
+                              color: _primaryTextColor,
                             ),
                             overflow: TextOverflow.ellipsis),
                         Text(plate,
                             style: GoogleFonts.inter(
-                                fontSize: 12, color: textMuted)),
+                                fontSize: 12, color: _secondaryTextColor)),
                       ],
                     ),
                   ),
@@ -847,15 +894,15 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isAC
-                          ? const Color(0xFFE0F2FE)
-                          : const Color(0xFFF1F5F9),
+                      color: isAC ? const Color(0xFFE0F2FE) : _softSurfaceColor,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(isAC ? '❄️ AC' : 'Non-AC',
                         style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: isAC ? const Color(0xFF0369A1) : textMuted,
+                          color: isAC
+                              ? const Color(0xFF0369A1)
+                              : _secondaryTextColor,
                           fontWeight: FontWeight.w600,
                         )),
                   ),
@@ -864,7 +911,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
               const SizedBox(height: 12),
 
               // Divider
-              Container(height: 1, color: const Color(0xFFF1F5F9)),
+              Container(height: 1, color: _dividerColor),
               const SizedBox(height: 12),
 
               // Fare + Status row
@@ -878,7 +925,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                           style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: textMuted,
+                              color: _secondaryTextColor,
                               letterSpacing: 0.8)),
                       Text('LKR ${fare.toStringAsFixed(0)}',
                           style: GoogleFonts.poppins(
@@ -897,13 +944,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                             style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: textMuted,
+                                color: _secondaryTextColor,
                                 letterSpacing: 0.8)),
                         Text(bus['departureTime'].toString(),
                             style: GoogleFonts.poppins(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: textDark,
+                              color: _primaryTextColor,
                             )),
                       ],
                     ),
@@ -916,7 +963,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     decoration: BoxDecoration(
                       color: hasActiveTrip
                           ? successGreen.withOpacity(0.12)
-                          : Colors.grey.shade100,
+                          : _softSurfaceColor,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -936,7 +983,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: hasActiveTrip ? successGreen : textMuted,
+                            color: hasActiveTrip
+                                ? successGreen
+                                : _secondaryTextColor,
                           ),
                         ),
                       ],
@@ -988,7 +1037,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       decoration: BoxDecoration(
-        color: bgWhite,
+        color: _surfaceColor,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -1055,7 +1104,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             children: [
               Icon(
                 selected ? activeIcon : inactiveIcon,
-                color: selected ? primaryBlue : textMuted,
+                color: selected ? primaryBlue : _secondaryTextColor,
                 size: 22,
               ),
               const SizedBox(height: 4),
@@ -1064,7 +1113,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? primaryBlue : textMuted,
+                  color: selected ? primaryBlue : _secondaryTextColor,
                 ),
               ),
             ],
@@ -1115,7 +1164,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: bgWhite,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -1481,7 +1530,7 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
       maxChildSize: 0.9,
       minChildSize: 0.4,
       builder: (ctx, scrollCtrl) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: bgWhite,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),

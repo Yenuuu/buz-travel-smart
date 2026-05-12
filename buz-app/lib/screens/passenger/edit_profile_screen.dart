@@ -16,11 +16,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final AuthService _auth = AuthService();
   final ImagePicker _picker = ImagePicker();
   final _formKey = GlobalKey<FormState>();
-  
+
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
-  
+
   File? _imageFile;
   bool _isLoading = true;
   bool _isSaving = false;
@@ -62,12 +62,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     setState(() => _isSaving = true);
-    
+
     // Simulate API call for now as requested
     await Future.delayed(const Duration(seconds: 1));
-    
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -84,13 +84,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       backgroundColor: bgSurface,
       appBar: AppBar(
-        title: Text("Edit Profile", style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        title: Text("Edit Profile",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
+          icon:
+              Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
         ),
       ),
       body: _isLoading
@@ -108,10 +110,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           CircleAvatar(
                             radius: 60,
                             backgroundColor: surfaceBlue,
-                            backgroundImage: _imageFile != null ? FileImage(_imageFile!) : null,
-                            child: _imageFile == null 
-                              ? Icon(Icons.person_rounded, size: 60, color: primaryBlue.withOpacity(0.5))
-                              : null,
+                            backgroundImage: _imageFile != null
+                                ? FileImage(_imageFile!)
+                                : null,
+                            child: _imageFile == null
+                                ? Icon(Icons.person_rounded,
+                                    size: 60,
+                                    color: primaryBlue.withOpacity(0.5))
+                                : null,
                           ),
                           Positioned(
                             bottom: 0,
@@ -124,7 +130,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   color: primaryBlue,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 20),
+                                child: const Icon(Icons.camera_alt_rounded,
+                                    color: Colors.white, size: 20),
                               ),
                             ),
                           ),
@@ -132,11 +139,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 40),
-                    _buildTextField("Full Name", _nameController, Icons.person_outline_rounded),
+                    _buildTextField("Full Name", _nameController,
+                        Icons.person_outline_rounded),
                     const SizedBox(height: 20),
-                    _buildTextField("Email Address", _emailController, Icons.email_outlined, keyboardType: TextInputType.emailAddress, enabled: false),
+                    _buildTextField(
+                        "Email Address", _emailController, Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        enabled: false),
                     const SizedBox(height: 20),
-                    _buildTextField("Phone Number", _phoneController, Icons.phone_outlined, keyboardType: TextInputType.phone),
+                    _buildTextField(
+                        "Phone Number", _phoneController, Icons.phone_outlined,
+                        keyboardType: TextInputType.phone),
                     const SizedBox(height: 48),
                     SizedBox(
                       width: double.infinity,
@@ -146,12 +159,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryBlue,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
                           elevation: 0,
                         ),
                         child: _isSaving
-                            ? const CircularProgressIndicator(color: Colors.white)
-                            : Text("Save Changes", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700)),
+                            ? const CircularProgressIndicator(
+                                color: Colors.white)
+                            : Text("Save Changes",
+                                style: GoogleFonts.poppins(
+                                    fontSize: 16, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],
@@ -161,7 +178,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, IconData icon, {TextInputType? keyboardType, bool enabled = true}) {
+  Widget _buildTextField(
+      String label, TextEditingController controller, IconData icon,
+      {TextInputType? keyboardType, bool enabled = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -178,7 +197,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           controller: controller,
           keyboardType: keyboardType,
           enabled: enabled,
-          style: GoogleFonts.inter(fontWeight: FontWeight.w500, color: enabled ? textDark : textMuted),
+          style: GoogleFonts.inter(
+              fontWeight: FontWeight.w500,
+              color: enabled ? textDark : textMuted),
           decoration: InputDecoration(
             prefixIcon: Icon(icon, color: primaryBlue, size: 22),
             filled: true,

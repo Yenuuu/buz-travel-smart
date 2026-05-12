@@ -35,10 +35,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text("Logout", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        title: Text("Logout",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
         content: const Text("Are you sure you want to log out of BuZ?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text("Cancel")),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: sosRed),
@@ -75,23 +78,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       children: [
-                        _buildMenuItem(Icons.person_outline_rounded, "Edit Profile", () {
+                        _buildMenuItem(
+                            Icons.person_outline_rounded, "Edit Profile", () {
                           Navigator.pushNamed(context, '/edit-profile');
                         }),
-                        _buildMenuItem(Icons.payment_rounded, "Payment Methods", () {
+                        _buildMenuItem(Icons.payment_rounded, "Payment Methods",
+                            () {
                           Navigator.pushNamed(context, '/payment-methods');
                         }),
-                        _buildMenuItem(Icons.history_rounded, "Travel History", () {
+                        _buildMenuItem(Icons.history_rounded, "Travel History",
+                            () {
                           Navigator.pushNamed(context, '/history');
                         }),
                         _buildMenuItem(Icons.settings_outlined, "Settings", () {
                           Navigator.pushNamed(context, '/settings');
                         }),
-                        _buildMenuItem(Icons.help_outline_rounded, "Help & Support", () {
+                        _buildMenuItem(
+                            Icons.help_outline_rounded, "Help & Support", () {
                           Navigator.pushNamed(context, '/support');
                         }),
                         const SizedBox(height: 32),
-                        
+
                         // Logout Button
                         _buildLogoutButton(),
                         const SizedBox(height: 40),
@@ -132,15 +139,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white, size: 20),
               ),
               const Spacer(),
-              Text("Profile", 
-                style: GoogleFonts.poppins(
-                  fontSize: 18, 
-                  fontWeight: FontWeight.w700, 
-                  color: Colors.white
-                )),
+              Text("Profile",
+                  style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white)),
               const Spacer(),
               const SizedBox(width: 40), // Balance the back button
             ],
@@ -212,7 +219,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             color: textDark,
           ),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: textMuted),
+        trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
       ),
     );
   }
@@ -237,7 +244,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         style: TextButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
     );

@@ -27,17 +27,20 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 
   Future<void> _fetchBookings() async {
-    setState(() { _isLoading = true; _error = null; });
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final results = await _api.get('/api/bookings/my-bookings');
       if (mounted) {
         final now = DateTime.now();
         final startOfToday = DateTime(now.year, now.month, now.day);
-        
+
         final List<dynamic> bookings = results is List ? results : [];
         final upcoming = [];
         final past = [];
-        
+
         for (var b in bookings) {
           final tDate = DateTime.tryParse(b['travelDate'] ?? '');
           if (tDate != null && !tDate.isBefore(startOfToday)) {
@@ -46,7 +49,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             past.add(b);
           }
         }
-        
+
         setState(() {
           _upcoming = upcoming;
           _past = past;
@@ -83,7 +86,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       color: surfaceBlue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded,
+                    child: Icon(Icons.arrow_back_ios_new_rounded,
                         color: textDark, size: 18),
                   ),
                 )
@@ -122,19 +125,22 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             unselectedLabelColor: textMuted,
             indicatorColor: primaryBlue,
             indicatorWeight: 2.5,
-            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
-            unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
+            labelStyle:
+                GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
             tabs: const [
               Tab(text: 'Upcoming'),
               Tab(text: 'Past'),
             ],
           ),
         ),
-
         body: _isLoading
             ? const Center(child: CircularProgressIndicator(color: primaryBlue))
             : _error != null
-                ? Center(child: Text(_error!, style: GoogleFonts.inter(color: sosRed)))
+                ? Center(
+                    child:
+                        Text(_error!, style: GoogleFonts.inter(color: sosRed)))
                 : TabBarView(
                     children: [
                       _buildList(_upcoming, isUpcoming: true),
@@ -151,10 +157,14 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.receipt_long_outlined, size: 64, color: textMuted.withOpacity(0.5)),
+            Icon(Icons.receipt_long_outlined,
+                size: 64, color: textMuted.withOpacity(0.5)),
             const SizedBox(height: 16),
             Text(isUpcoming ? 'No upcoming bookings' : 'No past bookings found',
-              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: textDark)),
+                style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: textDark)),
           ],
         ),
       );
@@ -173,8 +183,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   Widget _buildBookingCard(dynamic booking, bool isUpcoming) {
     final tDate = DateTime.tryParse(booking['travelDate'] ?? '');
-    final dateStr = tDate != null ? DateFormat('EEE, d MMM yyyy').format(tDate) : 'Unknown Date';
-    
+    final dateStr = tDate != null
+        ? DateFormat('EEE, d MMM yyyy').format(tDate)
+        : 'Unknown Date';
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -193,33 +205,47 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         children: [
           Row(
             children: [
-              Text(booking['bus']?['plateNumber'] ?? 'Unknown Bus', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 15, color: isUpcoming ? textDark : textMuted)),
+              Text(booking['bus']?['plateNumber'] ?? 'Unknown Bus',
+                  style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: isUpcoming ? textDark : textMuted)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isUpcoming ? successGreen.withOpacity(0.1) : Colors.grey.shade300,
+                  color: isUpcoming
+                      ? successGreen.withOpacity(0.1)
+                      : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(isUpcoming ? 'CONFIRMED' : 'COMPLETED',
-                  style: GoogleFonts.inter(color: isUpcoming ? successGreen : textMuted, fontWeight: FontWeight.bold, fontSize: 11)),
+                    style: GoogleFonts.inter(
+                        color: isUpcoming ? successGreen : textMuted,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11)),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text('Route: ${booking['bus']?['route']?['name'] ?? ''}', style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
-          
+          Text('Route: ${booking['bus']?['route']?['name'] ?? ''}',
+              style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
           const Divider(height: 24),
-          
           Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Date', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    Text('Date',
+                        style:
+                            GoogleFonts.inter(fontSize: 12, color: textMuted)),
                     const SizedBox(height: 2),
-                    Text(dateStr, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isUpcoming ? textDark : textMuted)),
+                    Text(dateStr,
+                        style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: isUpcoming ? textDark : textMuted)),
                   ],
                 ),
               ),
@@ -227,9 +253,15 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Time', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    Text('Time',
+                        style:
+                            GoogleFonts.inter(fontSize: 12, color: textMuted)),
                     const SizedBox(height: 2),
-                    Text(booking['timeSlot'] ?? '', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isUpcoming ? textDark : textMuted)),
+                    Text(booking['timeSlot'] ?? '',
+                        style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: isUpcoming ? textDark : textMuted)),
                   ],
                 ),
               ),
@@ -237,25 +269,42 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Seat', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    Text('Seat',
+                        style:
+                            GoogleFonts.inter(fontSize: 12, color: textMuted)),
                     const SizedBox(height: 2),
-                    Text(booking['seatNumber'] ?? '', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: primaryBlue)),
+                    Text(booking['seatNumber'] ?? '',
+                        style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: primaryBlue)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(child: Text(booking['fromStop']['name'], style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: isUpcoming ? textDark : textMuted))),
+              Expanded(
+                  child: Text(booking['fromStop']['name'],
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: isUpcoming ? textDark : textMuted))),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8.0),
-                child: Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.grey),
+                child: Icon(Icons.arrow_forward_rounded,
+                    size: 14, color: Colors.grey),
               ),
-              Expanded(child: Text(booking['toStop']['name'], style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: isUpcoming ? textDark : textMuted), textAlign: TextAlign.right)),
+              Expanded(
+                  child: Text(booking['toStop']['name'],
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: isUpcoming ? textDark : textMuted),
+                      textAlign: TextAlign.right)),
             ],
           ),
         ],

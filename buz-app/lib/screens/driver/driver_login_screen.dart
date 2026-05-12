@@ -40,14 +40,10 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
       if (!mounted) return;
 
       if (response != null && response['busInfo'] != null) {
-        Navigator.pushReplacementNamed(
-          context, 
-          '/driver-select',
-          arguments: {
-            'busInfo': response['busInfo'],
-            'busSessionToken': response['busSessionToken']
-          }
-        );
+        Navigator.pushReplacementNamed(context, '/driver-select', arguments: {
+          'busInfo': response['busInfo'],
+          'busSessionToken': response['busSessionToken']
+        });
       }
     } catch (e) {
       if (!mounted) return;
@@ -82,7 +78,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Enter device credentials to proceed',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: textMuted, fontSize: 16),
@@ -94,7 +90,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                 decoration: InputDecoration(
                   labelText: 'Bus Plate Number',
                   hintText: 'e.g., NB-1234',
-                  prefixIcon: const Icon(Icons.directions_bus_filled_outlined, color: primaryBlue, size: 20),
+                  prefixIcon: const Icon(Icons.directions_bus_filled_outlined,
+                      color: primaryBlue, size: 20),
                   filled: true,
                   fillColor: surfaceBlue,
                   border: OutlineInputBorder(
@@ -103,7 +100,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+                    borderSide:
+                        const BorderSide(color: primaryBlue, width: 1.5),
                   ),
                 ),
               ),
@@ -114,7 +112,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                 style: GoogleFonts.inter(color: textDark),
                 decoration: InputDecoration(
                   labelText: 'Bus Password',
-                  prefixIcon: const Icon(Icons.lock_outline, color: primaryBlue, size: 20),
+                  prefixIcon: const Icon(Icons.lock_outline,
+                      color: primaryBlue, size: 20),
                   filled: true,
                   fillColor: surfaceBlue,
                   border: OutlineInputBorder(
@@ -123,7 +122,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+                    borderSide:
+                        const BorderSide(color: primaryBlue, width: 1.5),
                   ),
                 ),
               ),
@@ -150,7 +150,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                       ? const SizedBox(
                           height: 24,
                           width: 24,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
                           'Unlock Device',

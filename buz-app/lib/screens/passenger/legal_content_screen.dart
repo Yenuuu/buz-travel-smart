@@ -17,13 +17,15 @@ class LegalContentScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: bgSurface,
       appBar: AppBar(
-        title: Text(title, style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        title: Text(title,
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
+          icon:
+              Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
         ),
       ),
       body: SingleChildScrollView(

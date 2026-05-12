@@ -73,23 +73,32 @@ class BackgroundTrackingService {
       final activeTripId = tripSessionId;
       if (activeTripId == null) return;
 
+      Object? lastError;
       try {
-        await http
-            .post(
-              Uri.parse('$BASE_URL/api/trips/location'),
-              headers: const {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                'tripSessionId': activeTripId,
-                'latitude': position.latitude,
-                'longitude': position.longitude,
-                'speed': speed,
-                'timestamp': DateTime.now().toIso8601String(),
-              }),
-            )
-            .timeout(const Duration(seconds: 5));
+        for (final baseUrl in apiBaseUrls) {
+          try {
+            await http
+                .post(
+                  Uri.parse('$baseUrl/api/trips/location'),
+                  headers: const {'Content-Type': 'application/json'},
+                  body: jsonEncode({
+                    'tripSessionId': activeTripId,
+                    'latitude': position.latitude,
+                    'longitude': position.longitude,
+                    'speed': speed,
+                    'timestamp': DateTime.now().toIso8601String(),
+                  }),
+                )
+                .timeout(const Duration(seconds: 5));
+            return;
+          } catch (error) {
+            lastError = error;
+          }
+        }
       } catch (e) {
-        debugPrint('Location fallback failed: $e');
+        lastError = e;
       }
+      debugPrint('Location fallback failed: $lastError');
     }
 
     Future<void> stopCurrentTracking({bool notifyIdle = true}) async {

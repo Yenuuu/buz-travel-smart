@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
@@ -35,6 +37,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   bool _isLoadingStops = true;
   bool _isLoadingNearest = false;
   bool _isLoadingBuses = false;
+  String? _stopsError;
 
   int _currentNavIndex = 0;
 
@@ -52,6 +55,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       parent: _headerAnimCtrl!,
       curve: Curves.easeOut,
     );
+    _headerAnimCtrl?.forward();
     _loadUserAndData();
   }
 
@@ -63,45 +67,74 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   }
 
   Future<void> _loadUserAndData() async {
-    final user = await _auth.getCurrentUser();
-    if (mounted) {
-      final name = user?['name'] ?? 'Passenger';
-      setState(() {
-        _userName = name;
-        _userInitial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
-      });
+    try {
+      final user = await _auth.getCurrentUser();
+      if (mounted) {
+        final name = user?['name'] ?? 'Passenger';
+        setState(() {
+          _userName = name;
+          _userInitial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
+        });
+      }
+      await _loadAllStops();
+      if (!mounted) return;
+      unawaited(_fetchNearestStop());
+      _startGeofencing();
+    } catch (e) {
+      debugPrint('[HomeScreen] Error loading home data: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingStops = false;
+          _isLoadingNearest = false;
+          _isLoadingBuses = false;
+        });
+      }
     }
-    await _loadAllStops();
-    await _fetchNearestStop();
-    await _fetchAvailableBuses();
-    _startGeofencing();
-    _headerAnimCtrl?.forward();
   }
 
   Future<void> _loadAllStops() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingStops = true;
+        _stopsError = null;
+      });
+    }
+
     try {
       final stops = await _api.get('/api/search/stops');
       if (mounted) {
         setState(() {
           _allStops = stops is List ? stops : [];
           _isLoadingStops = false;
+          _stopsError = _allStops.isEmpty ? 'No bus stops found' : null;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoadingStops = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingStops = false;
+          _stopsError = 'Could not load bus stops';
+        });
+      }
       debugPrint('[HomeScreen] Error loading stops: $e');
     }
   }
 
   Future<void> _fetchNearestStop() async {
+    if (!mounted) return;
     setState(() => _isLoadingNearest = true);
     try {
-      final permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
-        await Geolocator.requestPermission();
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission not granted');
       }
       final pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high);
+        desiredAccuracy: LocationAccuracy.high,
+      ).timeout(const Duration(seconds: 8));
       final result = await _api.get(
           '/api/search/nearest-stop?lat=${pos.latitude}&lng=${pos.longitude}');
       if (mounted && result != null) {
@@ -113,7 +146,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoadingNearest = false);
+      if (mounted) {
+        setState(() {
+          if (_selectedFromStopId == null && _allStops.isNotEmpty) {
+            final firstStop = _allStops.first;
+            _nearestStopId = firstStop['id']?.toString();
+            _nearestStopName = firstStop['name']?.toString();
+            _selectedFromStopId = _nearestStopId;
+          }
+          _isLoadingNearest = false;
+        });
+      }
       debugPrint('[HomeScreen] Error fetching nearest stop: $e');
     }
   }
@@ -184,7 +227,25 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     });
   }
 
-  void _openSearchSheet() {
+  Future<void> _openSearchSheet() async {
+    if (_allStops.isEmpty && !_isLoadingStops) {
+      await _loadAllStops();
+    }
+    if (!mounted) return;
+
+    if (_allStops.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_stopsError ?? 'Bus stops are still loading'),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => unawaited(_loadAllStops()),
+          ),
+        ),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -201,6 +262,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             _selectedFromStopId = fromId;
             _selectedToStopId = toId;
           });
+          unawaited(_fetchAvailableBuses());
           _searchBuses();
         },
       ),
@@ -484,8 +546,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     if (stops.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Text('No stops found',
-            style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(_stopsError ?? 'No stops found',
+                  style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+            ),
+            TextButton(
+              onPressed: () => unawaited(_loadAllStops()),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
       );
     }
 
@@ -705,8 +777,16 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                   'tripSessionId': bus['tripSessionId'],
                   'busPlate': plate,
                   'routeName': routeName,
-                  'fromStop': {'name': 'From Stop', 'lat': 0.0, 'lng': 0.0},
-                  'toStop': {'name': 'To Stop', 'lat': 0.0, 'lng': 0.0},
+                  'fromStop': {
+                    'name': bus['fromStopName'] ?? 'From Stop',
+                    'lat': bus['fromStopLat'] ?? 0.0,
+                    'lng': bus['fromStopLng'] ?? 0.0,
+                  },
+                  'toStop': {
+                    'name': bus['toStopName'] ?? 'To Stop',
+                    'lat': bus['toStopLat'] ?? 0.0,
+                    'lng': bus['toStopLng'] ?? 0.0,
+                  },
                   'fare': fare,
                   'isBoardingConfirmed': false,
                 });

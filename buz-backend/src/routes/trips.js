@@ -4,6 +4,37 @@ const prisma = require('../utils/prisma');
 const { haversine } = require('../socket/tracking');
 
 const router = express.Router();
+const ACTIVE_TRIP_GRACE_MS = 90 * 1000;
+
+function activeTripCutoff() {
+  return new Date(Date.now() - ACTIVE_TRIP_GRACE_MS);
+}
+
+function freshActiveTripWhere(extra = {}) {
+  const cutoff = activeTripCutoff();
+  return {
+    ...extra,
+    isActive: true,
+    OR: [
+      { lastLocationAt: { gte: cutoff } },
+      { lastLocationAt: null, startedAt: { gte: cutoff } },
+    ],
+  };
+}
+
+async function deactivateStaleTrips() {
+  const cutoff = activeTripCutoff();
+  await prisma.tripSession.updateMany({
+    where: {
+      isActive: true,
+      OR: [
+        { lastLocationAt: { lt: cutoff } },
+        { lastLocationAt: null, startedAt: { lt: cutoff } },
+      ],
+    },
+    data: { isActive: false, endedAt: new Date() },
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/trips/start
@@ -20,6 +51,8 @@ router.post('/start', [
   const { busId, driverId } = req.body;
 
   try {
+    await deactivateStaleTrips();
+
     const assignment = await prisma.busDriverAssignment.findFirst({
       where: { busId, driverId },
     });
@@ -29,7 +62,7 @@ router.post('/start', [
     }
 
     const existingTrip = await prisma.tripSession.findFirst({
-      where: { busId, isActive: true },
+      where: freshActiveTripWhere({ busId }),
       orderBy: { startedAt: 'desc' },
     });
 
@@ -43,12 +76,10 @@ router.post('/start', [
         data: { isActive: false, endedAt: new Date() },
       });
 
-      const activeTrip = existingTrip.driverId === driverId
-        ? existingTrip
-        : await prisma.tripSession.update({
-            where: { id: existingTrip.id },
-            data: { driverId },
-          });
+      const activeTrip = await prisma.tripSession.update({
+        where: { id: existingTrip.id },
+        data: { driverId, lastLocationAt: new Date() },
+      });
 
       return res.json({
         tripSessionId: activeTrip.id,
@@ -57,7 +88,13 @@ router.post('/start', [
     }
 
     const tripSession = await prisma.tripSession.create({
-      data: { busId, driverId, isActive: true, startedAt: new Date() },
+      data: {
+        busId,
+        driverId,
+        isActive: true,
+        startedAt: new Date(),
+        lastLocationAt: new Date(),
+      },
     });
     res.json({ tripSessionId: tripSession.id });
   } catch (err) {
@@ -106,8 +143,10 @@ router.post('/end', [
 // ─────────────────────────────────────────────────────────────────────────────
 router.get('/active', async (req, res) => {
   try {
+    await deactivateStaleTrips();
+
     const sessions = await prisma.tripSession.findMany({
-      where: { isActive: true },
+      where: freshActiveTripWhere(),
       include: {
         bus: {
           include: {
@@ -194,6 +233,7 @@ router.post('/location', [
         currentLatitude: latitude,
         currentLongitude: longitude,
         currentSpeedKmh: normalizedSpeed,
+        lastLocationAt: new Date(),
       },
     });
 
@@ -236,8 +276,10 @@ router.post('/geofence-check', [
   const GEOFENCE_RADIUS_M = 150;
 
   try {
+    await deactivateStaleTrips();
+
     const activeSessions = await prisma.tripSession.findMany({
-      where: { isActive: true },
+      where: freshActiveTripWhere(),
       include: {
         bus: {
           include: {

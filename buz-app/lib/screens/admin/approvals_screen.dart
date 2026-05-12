@@ -48,13 +48,18 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
 
   Future<void> _handleAction(String type, String id, bool approve) async {
     final action = approve ? 'approve' : 'reject';
-    final path = '/api/admin/${type}s/$id/$action';
+    final resource = type == 'bus' ? 'buses' : 'drivers';
+    final path = '/api/admin/$resource/$id/$action';
     
     try {
       await _api.patch(path, {});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${type == 'bus' ? 'Bus' : 'Driver'} ${approve ? 'Approved' : 'Rejected'}')));
-        if (type == 'bus') _fetchBuses(); else _fetchDrivers();
+        if (type == 'bus') {
+          _fetchBuses();
+        } else {
+          _fetchDrivers();
+        }
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e')));

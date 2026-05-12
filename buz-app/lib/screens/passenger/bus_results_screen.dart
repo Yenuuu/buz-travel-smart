@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 import '../../constants.dart';
 import '../../services/api_service.dart';
@@ -559,20 +560,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                 // BOOK SEAT
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: seatBookingEnabled
-                        ? () {
-                            Navigator.pushNamed(context, '/seat-booking',
-                                arguments: {
-                                  'busId': bus['busId'],
-                                  'busPlate': bus['plateNumber'],
-                                  'routeName': bus['routeName'],
-                                  'fromStopId':
-                                      bus['fromStopId'] ?? _fromStopId,
-                                  'toStopId': bus['toStopId'] ?? _toStopId,
-                                  'fare': fare,
-                                });
-                          }
-                        : null,
+                    onPressed:
+                        seatBookingEnabled ? () => _bookSeat(bus, fare) : null,
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
                         color: seatBookingEnabled
@@ -600,6 +589,42 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         ),
       ),
     );
+  }
+
+  void _bookSeat(Map<String, dynamic> bus, double fare) {
+    final timeSlot = bus['departureTime']?.toString();
+    final busId = bus['busId']?.toString();
+    final fromStopId = (bus['fromStopId'] ?? _fromStopId)?.toString();
+    final toStopId = (bus['toStopId'] ?? _toStopId)?.toString();
+
+    if (busId == null || fromStopId == null || toStopId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Booking details are incomplete.')),
+      );
+      return;
+    }
+
+    if (timeSlot == null || timeSlot.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No booking time slot is available.')),
+      );
+      return;
+    }
+
+    Navigator.pushNamed(context, '/seat-selection', arguments: {
+      'busId': busId,
+      'busPlate': bus['plateNumber'],
+      'plateNumber': bus['plateNumber'],
+      'routeNumber': bus['routeNumber'],
+      'routeName': bus['routeName'],
+      'fromStopId': fromStopId,
+      'fromStopName': bus['fromStopName'] ?? _fromStopName,
+      'toStopId': toStopId,
+      'toStopName': bus['toStopName'] ?? _toStopName,
+      'travelDate': DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      'timeSlot': timeSlot,
+      'fare': fare,
+    });
   }
 
   Widget _infoChip(

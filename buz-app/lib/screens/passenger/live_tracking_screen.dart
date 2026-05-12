@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -8,6 +9,7 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../constants.dart';
+import '../../services/backend_client.dart';
 import '../../services/eta_service.dart';
 
 class LiveTrackingScreen extends StatefulWidget {
@@ -38,6 +40,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   List<LatLng> _polylineCoordinates = [];
   final Set<Polyline> _polylines = {};
   final Set<Marker> _markers = {};
+  bool _showFallbackMap = false;
 
   // BitmapDescriptor for custom marker
   BitmapDescriptor? _busIcon;
@@ -69,6 +72,22 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _drawPolyline();
     await _startUserLocationTracking();
     _connectSocket();
+    unawaited(_checkGoogleMapReachability());
+  }
+
+  Future<void> _checkGoogleMapReachability() async {
+    try {
+      final response = await http
+          .get(Uri.parse('https://clients3.google.com/generate_204'))
+          .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      if (response.statusCode >= 400) {
+        setState(() => _showFallbackMap = true);
+      }
+    } catch (e) {
+      debugPrint('Google map tiles unavailable, using fallback map: $e');
+      if (mounted) setState(() => _showFallbackMap = true);
+    }
   }
 
   Future<void> _loadBusIcon() async {
@@ -77,19 +96,21 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   }
 
   void _setStopMarkers() {
-    if (fromStop != null && toStop != null) {
+    final from = _latLngFromStop(fromStop);
+    final to = _latLngFromStop(toStop);
+    if (from != null && to != null) {
       setState(() {
         _markers.add(Marker(
           markerId: const MarkerId('fromStop'),
-          position: LatLng(fromStop!['lat'], fromStop!['lng']),
-          infoWindow: InfoWindow(title: fromStop!['name']),
+          position: from,
+          infoWindow: InfoWindow(title: fromStop!['name']?.toString()),
           icon:
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
         ));
         _markers.add(Marker(
           markerId: const MarkerId('toStop'),
-          position: LatLng(toStop!['lat'], toStop!['lng']),
-          infoWindow: InfoWindow(title: toStop!['name']),
+          position: to,
+          infoWindow: InfoWindow(title: toStop!['name']?.toString()),
           icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
         ));
       });
@@ -98,7 +119,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   Future<void> _fetchInitialBusLocation() async {
     try {
-      final response = await http.get(Uri.parse('$BASE_URL/api/trips/active'));
+      final response = await BackendClient.send(
+        (baseUrl) => http.get(Uri.parse('$baseUrl/api/trips/active')),
+      );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final trips = data is List ? data : (data['data'] ?? []);
@@ -151,15 +174,23 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return null;
   }
 
+  LatLng? _latLngFromStop(Map<String, dynamic>? stop) {
+    if (stop == null) return null;
+    final lat = _readDouble(stop, ['lat', 'latitude']);
+    final lng = _readDouble(stop, ['lng', 'longitude']);
+    if (lat == null || lng == null) return null;
+    if (lat == 0 && lng == 0) return null;
+    return LatLng(lat, lng);
+  }
+
   void _drawPolyline() {
-    if (fromStop == null || toStop == null) return;
+    final from = _latLngFromStop(fromStop);
+    final to = _latLngFromStop(toStop);
+    if (from == null || to == null) return;
 
     // In a fully integrated app we would query the Google Directions API here.
     // For now we draw a direct line between the stops to fulfill the polyline requirement.
-    _polylineCoordinates = [
-      LatLng(fromStop!['lat'], fromStop!['lng']),
-      LatLng(toStop!['lat'], toStop!['lng']),
-    ];
+    _polylineCoordinates = [from, to];
 
     setState(() {
       _polylines.add(Polyline(
@@ -273,12 +304,18 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       ));
 
       if (fromStop != null) {
+        final from = _latLngFromStop(fromStop);
+        if (from != null) {
         _etaMins = ETAService.calculateETA(newLoc.latitude, newLoc.longitude,
-            fromStop!['lat'], fromStop!['lng'], speedKmh);
+            from.latitude, from.longitude, speedKmh);
+        }
       }
       if (toStop != null) {
+        final to = _latLngFromStop(toStop);
+        if (to != null) {
         _journeyMins = ETAService.calculateETA(newLoc.latitude,
-            newLoc.longitude, toStop!['lat'], toStop!['lng'], speedKmh);
+            newLoc.longitude, to.latitude, to.longitude, speedKmh);
+        }
       }
     });
 
@@ -306,6 +343,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     if (controller == null) return;
 
     final points = <LatLng>[
+      ..._polylineCoordinates,
       if (_userLocation != null) _userLocation!,
       if (_busLocation != null) _busLocation!,
     ];
@@ -383,10 +421,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     // Initial camera position centers on fromStop or a fallback
-    final initialCameraPos = fromStop != null
-        ? CameraPosition(
-            target: LatLng(fromStop!['lat'], fromStop!['lng']), zoom: 14)
-        : const CameraPosition(target: LatLng(6.9271, 79.8612), zoom: 12);
+    final initialTarget = _latLngFromStop(fromStop) ??
+        _latLngFromStop(toStop) ??
+        _busLocation ??
+        const LatLng(6.9271, 79.8612);
+    final initialCameraPos = CameraPosition(target: initialTarget, zoom: 14);
 
     return Scaffold(
       backgroundColor: bgWhite,
@@ -473,19 +512,28 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             )
           : Stack(
               children: [
-                // Google Map filling Background
-                GoogleMap(
-                  initialCameraPosition: initialCameraPos,
-                  markers: _markers,
-                  polylines: _polylines,
-                  myLocationEnabled: true,
-                  onMapCreated: (controller) {
-                    _mapController = controller;
-                    _fitCameraToLiveLocations();
-                  },
-                  // Pad bottom so the Google logo and markers aren't hidden by the sheet
-                  padding: const EdgeInsets.only(bottom: 250),
-                ),
+                if (_showFallbackMap)
+                  _FallbackTrackingMap(
+                    fromStop: _latLngFromStop(fromStop),
+                    toStop: _latLngFromStop(toStop),
+                    busLocation: _busLocation,
+                    userLocation: _userLocation,
+                    routeName: routeName,
+                    busPlate: busPlate,
+                  )
+                else
+                  GoogleMap(
+                    initialCameraPosition: initialCameraPos,
+                    markers: _markers,
+                    polylines: _polylines,
+                    myLocationEnabled: true,
+                    onMapCreated: (controller) {
+                      _mapController = controller;
+                      _fitCameraToLiveLocations();
+                    },
+                    // Pad bottom so the Google logo and markers aren't hidden by the sheet
+                    padding: const EdgeInsets.only(bottom: 250),
+                  ),
 
                 // White rounded bottom panel covering roughly 35%
                 DraggableScrollableSheet(
@@ -754,5 +802,278 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ),
       ),
     );
+  }
+}
+
+class _FallbackTrackingMap extends StatelessWidget {
+  final LatLng? fromStop;
+  final LatLng? toStop;
+  final LatLng? busLocation;
+  final LatLng? userLocation;
+  final String? routeName;
+  final String? busPlate;
+
+  const _FallbackTrackingMap({
+    required this.fromStop,
+    required this.toStop,
+    required this.busLocation,
+    required this.userLocation,
+    required this.routeName,
+    required this.busPlate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFEFF5F7),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _FallbackMapPainter(
+                fromStop: fromStop,
+                toStop: toStop,
+                busLocation: busLocation,
+                userLocation: userLocation,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 16,
+            left: 16,
+            right: 16,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.92),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.map_outlined,
+                        color: primaryBlue, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            routeName ?? 'Live route',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: textDark,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            'Offline map view${busPlate == null ? '' : ' - $busPlate'}',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: textMuted,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FallbackMapPainter extends CustomPainter {
+  final LatLng? fromStop;
+  final LatLng? toStop;
+  final LatLng? busLocation;
+  final LatLng? userLocation;
+
+  _FallbackMapPainter({
+    required this.fromStop,
+    required this.toStop,
+    required this.busLocation,
+    required this.userLocation,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final points = <LatLng>[
+      if (fromStop != null) fromStop!,
+      if (toStop != null) toStop!,
+      if (busLocation != null) busLocation!,
+      if (userLocation != null) userLocation!,
+    ];
+
+    _paintBackground(canvas, size);
+    if (points.isEmpty) {
+      _paintEmptyState(canvas, size);
+      return;
+    }
+
+    final projected = _project(points, size);
+    final pointByValue = <LatLng, Offset>{};
+    for (var i = 0; i < points.length; i++) {
+      pointByValue[points[i]] = projected[i];
+    }
+
+    final routePaint = Paint()
+      ..color = primaryBlue
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+
+    final fromOffset = fromStop == null ? null : pointByValue[fromStop!];
+    final toOffset = toStop == null ? null : pointByValue[toStop!];
+    if (fromOffset != null && toOffset != null) {
+      canvas.drawLine(fromOffset, toOffset, routePaint);
+    }
+
+    if (fromOffset != null) {
+      _drawMarker(canvas, fromOffset, successGreen, Icons.trip_origin, 'FROM');
+    }
+    if (toOffset != null) {
+      _drawMarker(canvas, toOffset, sosRed, Icons.location_on, 'TO');
+    }
+    if (userLocation != null && pointByValue[userLocation!] != null) {
+      _drawMarker(
+        canvas,
+        pointByValue[userLocation!]!,
+        warningAmber,
+        Icons.person_pin_circle,
+        'YOU',
+      );
+    }
+    if (busLocation != null && pointByValue[busLocation!] != null) {
+      _drawMarker(
+        canvas,
+        pointByValue[busLocation!]!,
+        primaryBlue,
+        Icons.directions_bus,
+        'BUS',
+      );
+    }
+  }
+
+  void _paintBackground(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.45)
+      ..strokeWidth = 1;
+    for (double x = -size.height; x < size.width; x += 56) {
+      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), paint);
+    }
+    for (double x = 0; x < size.width + size.height; x += 72) {
+      canvas.drawLine(Offset(x, 0), Offset(x - size.height, size.height), paint);
+    }
+  }
+
+  void _paintEmptyState(Canvas canvas, Size size) {
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: 'Waiting for live location...',
+        style: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: textMuted,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: size.width - 48);
+    textPainter.paint(
+      canvas,
+      Offset((size.width - textPainter.width) / 2, size.height * 0.34),
+    );
+  }
+
+  List<Offset> _project(List<LatLng> points, Size size) {
+    final minLat = points.map((p) => p.latitude).reduce(math.min);
+    final maxLat = points.map((p) => p.latitude).reduce(math.max);
+    final minLng = points.map((p) => p.longitude).reduce(math.min);
+    final maxLng = points.map((p) => p.longitude).reduce(math.max);
+    final latSpan = math.max(maxLat - minLat, 0.002);
+    final lngSpan = math.max(maxLng - minLng, 0.002);
+    final padX = size.width * 0.14;
+    final topPad = size.height * 0.14;
+    final bottomPad = size.height * 0.44;
+    final usableWidth = math.max(size.width - (padX * 2), 1);
+    final usableHeight = math.max(size.height - topPad - bottomPad, 1);
+
+    return points.map((point) {
+      final x = padX + ((point.longitude - minLng) / lngSpan) * usableWidth;
+      final y = topPad + ((maxLat - point.latitude) / latSpan) * usableHeight;
+      return Offset(x, y);
+    }).toList();
+  }
+
+  void _drawMarker(
+    Canvas canvas,
+    Offset center,
+    Color color,
+    IconData icon,
+    String label,
+  ) {
+    final shadow = Paint()
+      ..color = Colors.black.withOpacity(0.12)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    canvas.drawCircle(center.translate(0, 3), 20, shadow);
+
+    canvas.drawCircle(center, 19, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 15, Paint()..color = color);
+
+    final iconPainter = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: 18,
+          color: Colors.white,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    iconPainter.paint(
+      canvas,
+      center - Offset(iconPainter.width / 2, iconPainter.height / 2),
+    );
+
+    final labelPainter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: GoogleFonts.inter(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final labelOffset = Offset(
+      center.dx - labelPainter.width / 2,
+      center.dy + 23,
+    );
+    labelPainter.paint(canvas, labelOffset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FallbackMapPainter oldDelegate) {
+    return oldDelegate.fromStop != fromStop ||
+        oldDelegate.toStop != toStop ||
+        oldDelegate.busLocation != busLocation ||
+        oldDelegate.userLocation != userLocation;
   }
 }

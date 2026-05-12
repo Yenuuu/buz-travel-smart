@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
-import '../constants.dart';
 
+import 'backend_client.dart';
 import 'notification_service.dart';
 
 /// Handles background geofencing and onboard verification via periodic timers.
@@ -35,6 +35,20 @@ class GeofencingService {
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
+  Future<http.Response> _postWithFallback(
+    String endpoint,
+    Map<String, dynamic> body,
+    Map<String, String> headers,
+  ) async {
+    return BackendClient.send(
+      (baseUrl) => http.post(
+        Uri.parse('$baseUrl$endpoint'),
+        headers: headers,
+        body: jsonEncode(body),
+      ),
+    );
+  }
+
   // ──────────────────────────────────────────────────────────────────────────
   // startMonitoring
   // Polls every 15s: gets GPS position → POST /api/trips/geofence-check
@@ -52,14 +66,14 @@ class GeofencingService {
 
         if (userId == null) return;
 
-        final response = await http.post(
-          Uri.parse('$BASE_URL/api/trips/geofence-check'),
-          headers: _authHeaders(token),
-          body: jsonEncode({
+        final response = await _postWithFallback(
+          '/api/trips/geofence-check',
+          {
             'userId': userId,
             'userLatitude': position.latitude,
             'userLongitude': position.longitude,
-          }),
+          },
+          _authHeaders(token),
         );
 
         if (response.statusCode == 200) {
@@ -125,14 +139,14 @@ class GeofencingService {
         );
         final token = await _getToken();
 
-        final response = await http.post(
-          Uri.parse('$BASE_URL/api/trips/verify-still-onboard'),
-          headers: _authHeaders(token),
-          body: jsonEncode({
+        final response = await _postWithFallback(
+          '/api/trips/verify-still-onboard',
+          {
             'boardingSessionId': boardingSessionId,
             'userLatitude': position.latitude,
             'userLongitude': position.longitude,
-          }),
+          },
+          _authHeaders(token),
         );
 
         if (response.statusCode == 200) {

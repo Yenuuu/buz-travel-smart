@@ -1,4 +1,5 @@
 const express = require('express');
+const argon2 = require('argon2');
 const { body, param, validationResult } = require('express-validator');
 // Generated after `npx prisma migrate dev`; path is relative to src/routes/
 const prisma = require('../utils/prisma');
@@ -18,6 +19,68 @@ function handleValidation(req, res) {
     return true;
   }
   return false;
+}
+
+async function assignApprovedDriversToBus(busId) {
+  const bus = await prisma.bus.findUnique({ where: { id: busId } });
+  if (!bus) return [];
+
+  const approvedDrivers = await prisma.driver.findMany({
+    where: {
+      busOwnerId: bus.busOwnerId,
+      status: 'APPROVED',
+    },
+    select: { id: true },
+  });
+
+  const existingAssignments = await prisma.busDriverAssignment.findMany({
+    where: { busId },
+    select: { driverId: true },
+  });
+  const assignedDriverIds = new Set(
+    existingAssignments.map((assignment) => assignment.driverId)
+  );
+
+  const missingAssignments = approvedDrivers
+    .filter((driver) => !assignedDriverIds.has(driver.id))
+    .map((driver) => ({ busId, driverId: driver.id }));
+
+  if (missingAssignments.length > 0) {
+    await prisma.busDriverAssignment.createMany({ data: missingAssignments });
+  }
+
+  return missingAssignments;
+}
+
+async function assignDriverToApprovedBuses(driverId) {
+  const driver = await prisma.driver.findUnique({ where: { id: driverId } });
+  if (!driver) return [];
+
+  const approvedBuses = await prisma.bus.findMany({
+    where: {
+      busOwnerId: driver.busOwnerId,
+      status: 'APPROVED',
+    },
+    select: { id: true },
+  });
+
+  const existingAssignments = await prisma.busDriverAssignment.findMany({
+    where: { driverId },
+    select: { busId: true },
+  });
+  const assignedBusIds = new Set(
+    existingAssignments.map((assignment) => assignment.busId)
+  );
+
+  const missingAssignments = approvedBuses
+    .filter((bus) => !assignedBusIds.has(bus.id))
+    .map((bus) => ({ busId: bus.id, driverId }));
+
+  if (missingAssignments.length > 0) {
+    await prisma.busDriverAssignment.createMany({ data: missingAssignments });
+  }
+
+  return missingAssignments;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -232,11 +295,27 @@ router.patch('/buses/:id/approve', async (req, res) => {
     const bus = await prisma.bus.findUnique({ where: { id } });
     if (!bus) return res.status(404).json({ error: 'Bus not found' });
 
+    const devicePassword = 'bus123';
+    const passwordHash = await argon2.hash(devicePassword);
     const updated = await prisma.bus.update({
       where: { id },
       data: { status: 'APPROVED' },
     });
-    res.json({ message: 'Bus approved', bus: updated });
+    await prisma.busDevice.upsert({
+      where: { busId: id },
+      update: {},
+      create: {
+        busId: id,
+        passwordHash,
+      },
+    });
+    const assignments = await assignApprovedDriversToBus(id);
+    res.json({
+      message: 'Bus approved',
+      bus: updated,
+      devicePassword,
+      assignedDrivers: assignments.length,
+    });
   } catch (err) {
     console.error('[PATCH /buses/:id/approve]', err.message);
     res.status(500).json({ error: 'Internal server error' });
@@ -293,7 +372,12 @@ router.patch('/drivers/:id/approve', async (req, res) => {
       where: { id },
       data: { status: 'APPROVED' },
     });
-    res.json({ message: 'Driver approved', driver: updated });
+    const assignments = await assignDriverToApprovedBuses(id);
+    res.json({
+      message: 'Driver approved',
+      driver: updated,
+      assignedBuses: assignments.length,
+    });
   } catch (err) {
     console.error('[PATCH /drivers/:id/approve]', err.message);
     res.status(500).json({ error: 'Internal server error' });

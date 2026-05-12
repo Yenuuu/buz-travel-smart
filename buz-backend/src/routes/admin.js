@@ -21,6 +21,37 @@ function handleValidation(req, res) {
   return false;
 }
 
+const busUpdateValidators = [
+  param('id').trim().notEmpty(),
+  body('plateNumber').optional().trim().notEmpty(),
+  body('type').optional().isIn(['AC', 'NON_AC']),
+  body('routeId').optional().trim().notEmpty(),
+  body('status').optional().isIn(['PENDING', 'APPROVED', 'REJECTED']),
+  body('seatBookingEnabled').optional().isBoolean(),
+  body('seatPlanJson').optional({ nullable: true }).custom((value) => {
+    if (value === null || value === '') return true;
+    if (typeof value !== 'string') throw new Error('seatPlanJson must be a JSON string');
+    JSON.parse(value);
+    return true;
+  }),
+  body('timeSlots').optional({ nullable: true }).custom((value) => {
+    if (value === null || value === '') return true;
+    if (typeof value !== 'string') throw new Error('timeSlots must be a JSON string');
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) throw new Error('timeSlots must be a JSON array');
+    return true;
+  }),
+];
+
+const driverUpdateValidators = [
+  param('id').trim().notEmpty(),
+  body('name').optional().trim().notEmpty(),
+  body('nicNumber').optional().trim().notEmpty(),
+  body('nicImageUrl').optional().trim(),
+  body('licenseImageUrl').optional().trim(),
+  body('status').optional().isIn(['PENDING', 'APPROVED', 'REJECTED']),
+];
+
 async function assignApprovedDriversToBus(busId) {
   const bus = await prisma.bus.findUnique({ where: { id: busId } });
   if (!bus) return [];
@@ -237,8 +268,8 @@ router.patch(
       const updated = await prisma.fare.update({
         where: { id: fareId },
         data: {
-          ...(basePrice !== undefined && { basePrice }),
-          ...(acSurcharge !== undefined && { acSurcharge }),
+          ...(basePrice !== undefined && { basePrice: Number(basePrice) }),
+          ...(acSurcharge !== undefined && { acSurcharge: Number(acSurcharge) }),
         },
         include: { fromStop: true, toStop: true },
       });
@@ -284,6 +315,187 @@ router.get('/pending-buses', async (req, res) => {
     res.json(buses);
   } catch (err) {
     console.error('[GET /pending-buses]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/admin/buses
+router.get('/buses', async (req, res) => {
+  try {
+    const buses = await prisma.bus.findMany({
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+        route: { select: { id: true, routeNumber: true, name: true } },
+        device: { select: { id: true } },
+        _count: {
+          select: {
+            assignments: true,
+            tripSessions: true,
+            seatBookings: true,
+          },
+        },
+      },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    });
+    res.json(buses);
+  } catch (err) {
+    console.error('[GET /buses]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/buses/:id
+router.patch('/buses/:id', busUpdateValidators, async (req, res) => {
+  if (handleValidation(req, res)) return;
+  const { id } = req.params;
+  const {
+    plateNumber,
+    type,
+    routeId,
+    status,
+    seatBookingEnabled,
+    seatPlanJson,
+    timeSlots,
+  } = req.body;
+
+  try {
+    const bus = await prisma.bus.findUnique({ where: { id } });
+    if (!bus) return res.status(404).json({ error: 'Bus not found' });
+
+    if (plateNumber && plateNumber !== bus.plateNumber) {
+      const existing = await prisma.bus.findUnique({ where: { plateNumber } });
+      if (existing) return res.status(409).json({ error: 'Plate number already exists' });
+    }
+
+    if (routeId) {
+      const route = await prisma.route.findUnique({ where: { id: routeId } });
+      if (!route) return res.status(404).json({ error: 'Route not found' });
+    }
+
+    const updated = await prisma.bus.update({
+      where: { id },
+      data: {
+        ...(plateNumber !== undefined && { plateNumber }),
+        ...(type !== undefined && { type }),
+        ...(routeId !== undefined && { routeId }),
+        ...(status !== undefined && { status }),
+        ...(seatBookingEnabled !== undefined && { seatBookingEnabled }),
+        ...(seatPlanJson !== undefined && { seatPlanJson: seatPlanJson || null }),
+        ...(timeSlots !== undefined && { timeSlots: timeSlots || null }),
+      },
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+        route: { select: { id: true, routeNumber: true, name: true } },
+        device: { select: { id: true } },
+        _count: {
+          select: { assignments: true, tripSessions: true, seatBookings: true },
+        },
+      },
+    });
+
+    if (updated.status === 'APPROVED') {
+      await prisma.busDevice.upsert({
+        where: { busId: id },
+        update: {},
+        create: {
+          busId: id,
+          passwordHash: await argon2.hash('bus123'),
+        },
+      });
+      await assignApprovedDriversToBus(id);
+    } else {
+      await prisma.$transaction([
+        prisma.tripSession.updateMany({
+          where: { busId: id, isActive: true },
+          data: { isActive: false, endedAt: new Date() },
+        }),
+        prisma.busDriverAssignment.deleteMany({ where: { busId: id } }),
+        prisma.busDevice.deleteMany({ where: { busId: id } }),
+      ]);
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[PATCH /buses/:id]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/buses/:id/password
+router.patch(
+  '/buses/:id/password',
+  [
+    param('id').trim().notEmpty(),
+    body('password').isLength({ min: 4 }).withMessage('password must be at least 4 characters'),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { id } = req.params;
+    const { password } = req.body;
+
+    try {
+      const bus = await prisma.bus.findUnique({ where: { id } });
+      if (!bus) return res.status(404).json({ error: 'Bus not found' });
+
+      const passwordHash = await argon2.hash(password);
+      await prisma.busDevice.upsert({
+        where: { busId: id },
+        update: { passwordHash },
+        create: { busId: id, passwordHash },
+      });
+
+      res.json({ message: 'Bus password updated' });
+    } catch (err) {
+      console.error('[PATCH /buses/:id/password]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// DELETE /api/admin/buses/:id
+router.delete('/buses/:id', [param('id').trim().notEmpty()], async (req, res) => {
+  if (handleValidation(req, res)) return;
+  const { id } = req.params;
+
+  try {
+    const bus = await prisma.bus.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            tripSessions: true,
+            seatBookings: true,
+          },
+        },
+      },
+    });
+    if (!bus) return res.status(404).json({ error: 'Bus not found' });
+
+    const hasHistory = bus._count.tripSessions > 0 || bus._count.seatBookings > 0;
+    if (hasHistory) {
+      await prisma.$transaction([
+        prisma.tripSession.updateMany({
+          where: { busId: id, isActive: true },
+          data: { isActive: false, endedAt: new Date() },
+        }),
+        prisma.busDriverAssignment.deleteMany({ where: { busId: id } }),
+        prisma.busDevice.deleteMany({ where: { busId: id } }),
+        prisma.bus.update({ where: { id }, data: { status: 'REJECTED' } }),
+      ]);
+      return res.json({
+        message: 'Bus removed from active system and retained for history',
+        mode: 'deactivated',
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.busDriverAssignment.deleteMany({ where: { busId: id } }),
+      prisma.busDevice.deleteMany({ where: { busId: id } }),
+      prisma.bus.delete({ where: { id } }),
+    ]);
+    res.json({ message: 'Bus deleted', mode: 'deleted' });
+  } catch (err) {
+    console.error('[DELETE /buses/:id]', err.message);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -357,6 +569,139 @@ router.get('/pending-drivers', async (req, res) => {
     res.json(drivers);
   } catch (err) {
     console.error('[GET /pending-drivers]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/admin/drivers
+router.get('/drivers', async (req, res) => {
+  try {
+    const drivers = await prisma.driver.findMany({
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+        _count: {
+          select: {
+            assignments: true,
+            tripSessions: true,
+          },
+        },
+      },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    });
+    res.json(drivers);
+  } catch (err) {
+    console.error('[GET /drivers]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/drivers/:id
+router.patch('/drivers/:id', driverUpdateValidators, async (req, res) => {
+  if (handleValidation(req, res)) return;
+  const { id } = req.params;
+  const { name, nicNumber, nicImageUrl, licenseImageUrl, status } = req.body;
+
+  try {
+    const driver = await prisma.driver.findUnique({ where: { id } });
+    if (!driver) return res.status(404).json({ error: 'Driver not found' });
+
+    const updated = await prisma.driver.update({
+      where: { id },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(nicNumber !== undefined && { nicNumber }),
+        ...(nicImageUrl !== undefined && { nicImageUrl }),
+        ...(licenseImageUrl !== undefined && { licenseImageUrl }),
+        ...(status !== undefined && { status }),
+      },
+      include: {
+        busOwner: { select: { id: true, name: true, email: true, phone: true } },
+        _count: { select: { assignments: true, tripSessions: true } },
+      },
+    });
+
+    if (updated.status === 'APPROVED') {
+      await assignDriverToApprovedBuses(id);
+    } else {
+      await prisma.$transaction([
+        prisma.tripSession.updateMany({
+          where: { driverId: id, isActive: true },
+          data: { isActive: false, endedAt: new Date() },
+        }),
+        prisma.busDriverAssignment.deleteMany({ where: { driverId: id } }),
+      ]);
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[PATCH /drivers/:id]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/admin/drivers/:id/pin
+router.patch(
+  '/drivers/:id/pin',
+  [
+    param('id').trim().notEmpty(),
+    body('pin').isLength({ min: 4, max: 4 }).isNumeric().withMessage('PIN must be exactly 4 digits'),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
+    const { id } = req.params;
+    const { pin } = req.body;
+
+    try {
+      const driver = await prisma.driver.findUnique({ where: { id } });
+      if (!driver) return res.status(404).json({ error: 'Driver not found' });
+
+      await prisma.driver.update({
+        where: { id },
+        data: { pinHash: await argon2.hash(pin) },
+      });
+
+      res.json({ message: 'Driver PIN updated' });
+    } catch (err) {
+      console.error('[PATCH /drivers/:id/pin]', err.message);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// DELETE /api/admin/drivers/:id
+router.delete('/drivers/:id', [param('id').trim().notEmpty()], async (req, res) => {
+  if (handleValidation(req, res)) return;
+  const { id } = req.params;
+
+  try {
+    const driver = await prisma.driver.findUnique({
+      where: { id },
+      include: { _count: { select: { tripSessions: true } } },
+    });
+    if (!driver) return res.status(404).json({ error: 'Driver not found' });
+
+    if (driver._count.tripSessions > 0) {
+      await prisma.$transaction([
+        prisma.tripSession.updateMany({
+          where: { driverId: id, isActive: true },
+          data: { isActive: false, endedAt: new Date() },
+        }),
+        prisma.busDriverAssignment.deleteMany({ where: { driverId: id } }),
+        prisma.driver.update({ where: { id }, data: { status: 'REJECTED' } }),
+      ]);
+      return res.json({
+        message: 'Driver removed from active system and retained for history',
+        mode: 'deactivated',
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.busDriverAssignment.deleteMany({ where: { driverId: id } }),
+      prisma.driver.delete({ where: { id } }),
+    ]);
+    res.json({ message: 'Driver deleted', mode: 'deleted' });
+  } catch (err) {
+    console.error('[DELETE /drivers/:id]', err.message);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

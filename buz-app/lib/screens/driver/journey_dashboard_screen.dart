@@ -25,10 +25,18 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   Map<String, dynamic>? _busInfo;
   String? _driverId;
   String? _driverName;
+  String? _busSessionToken;
   String? _tripSessionId;
 
   bool _isActive = false;
   bool _isStartingJourney = false;
+  bool _isLoadingBookings = false;
+  String? _bookingError;
+  final TextEditingController _bookingSearchController =
+      TextEditingController();
+  List<dynamic> _bookings = [];
+  List<String> _seatLayout = [];
+  final Set<String> _checkingInBookingIds = {};
   double _currentSpeed = 0.0;
   Duration _duration = Duration.zero;
   String _trackingStatus = 'idle';
@@ -78,9 +86,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         _busInfo = args['busInfo'];
         _driverId = args['driverId'];
         _driverName = args['driverName'];
-        // args['busSessionToken'] could be stored in a custom manner if needed,
-        // but ApiService could be modified to accept it explicitly.
-        // Assuming ApiService handles custom headers or the token isn't strictly requested per API spec.
+        _busSessionToken = args['busSessionToken'];
       }
     }
   }
@@ -91,6 +97,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     _webPositionStream?.cancel();
     _webSocket?.disconnect();
     _webSocket?.dispose();
+    _bookingSearchController.dispose();
     super.dispose();
   }
 
@@ -147,6 +154,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         _duration = Duration.zero;
         _trackingStatus = 'starting';
       });
+      await _loadBookings();
     } catch (e) {
       if (_tripSessionId != null) {
         try {
@@ -229,8 +237,8 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     );
 
     _webPositionStream =
-        Geolocator.getPositionStream(locationSettings: locationSettings)
-            .listen((position) async {
+        Geolocator.getPositionStream(locationSettings: locationSettings).listen(
+            (position) async {
       final speedKmh = position.speed * 3.6;
       final speed = speedKmh < 0 ? 0.0 : speedKmh;
 
@@ -292,7 +300,98 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     }
 
     if (!mounted) return;
+    setState(() {
+      _bookings = [];
+      _seatLayout = [];
+      _bookingError = null;
+    });
     Navigator.pushReplacementNamed(context, '/driver-login');
+  }
+
+  Map<String, String> get _driverHeaders => {
+        if (_busSessionToken != null) 'x-bus-session-token': _busSessionToken!,
+        if (_driverId != null) 'x-driver-id': _driverId!,
+      };
+
+  Future<void> _loadBookings() async {
+    if (_tripSessionId == null) return;
+
+    setState(() {
+      _isLoadingBookings = true;
+      _bookingError = null;
+    });
+
+    try {
+      final response = await _apiService.get(
+        '/api/driver/trips/$_tripSessionId/bookings',
+        extraHeaders: _driverHeaders,
+      );
+      if (!mounted) return;
+      setState(() {
+        _bookings = response['bookings'] is List ? response['bookings'] : [];
+        _seatLayout = (response['seatLayout'] as List? ?? [])
+            .map((seat) => seat.toString())
+            .toList();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _bookingError = e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoadingBookings = false);
+    }
+  }
+
+  Future<void> _checkInBooking(dynamic booking) async {
+    final bookingId = booking['id']?.toString();
+    if (bookingId == null || _tripSessionId == null) return;
+    if (booking['checkInStatus'] == 'CHECKED_IN') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passenger is already checked in')),
+      );
+      return;
+    }
+
+    setState(() => _checkingInBookingIds.add(bookingId));
+    try {
+      final response = await _apiService.patch(
+        '/api/driver/bookings/$bookingId/check-in',
+        {'tripId': _tripSessionId, 'driverId': _driverId},
+        extraHeaders: _driverHeaders,
+      );
+      final updated = response['booking'];
+      if (!mounted) return;
+      setState(() {
+        final index = _bookings.indexWhere((item) => item['id'] == bookingId);
+        if (index >= 0) _bookings[index] = updated;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Seat ${booking['seatNumber']} checked in'),
+          backgroundColor: successGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: sosRed),
+      );
+    } finally {
+      if (mounted) setState(() => _checkingInBookingIds.remove(bookingId));
+    }
+  }
+
+  List<dynamic> get _filteredBookings {
+    final query = _bookingSearchController.text.trim().toLowerCase();
+    if (query.isEmpty) return _bookings;
+    return _bookings.where((booking) {
+      final values = [
+        booking['seatNumber'],
+        booking['passengerName'],
+        booking['passengerPhone'],
+        booking['bookingCode'],
+      ].map((value) => value?.toString().toLowerCase() ?? '');
+      return values.any((value) => value.contains(query));
+    }).toList();
   }
 
   String _formatDuration(Duration duration) {
@@ -300,6 +399,339 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
     String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
     return "${twoDigits(duration.inHours)}:$twoDigitMinutes:$twoDigitSeconds";
+  }
+
+  Widget _buildJourneyOverview() {
+    return ListView(
+      padding: const EdgeInsets.only(top: 16),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _buildStatCard("Speed", "${_currentSpeed.toStringAsFixed(0)} km/h"),
+            _buildStatCard("Duration", _formatDuration(_duration)),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: bgWhite,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.route_outlined, color: primaryBlue),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _trackingStatus == 'tracking'
+                      ? 'Live tracking is active'
+                      : 'Tracking status: $_trackingStatus',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w600,
+                    color: textDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBookingsPanel() {
+    if (!_isActive || _tripSessionId == null) {
+      return _buildEmptyBookingsState(
+          'Start a journey to view passenger bookings.');
+    }
+
+    if (_isLoadingBookings) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_bookingError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.cloud_off_outlined, color: sosRed, size: 42),
+              const SizedBox(height: 12),
+              Text(
+                'Could not load bookings',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w700,
+                  color: textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _bookingError!,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(color: textMuted, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: _loadBookings,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final filtered = _filteredBookings;
+    return RefreshIndicator(
+      onRefresh: _loadBookings,
+      child: ListView(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        children: [
+          _buildSeatGrid(),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _bookingSearchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search seat, passenger, phone or code',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Refresh bookings',
+                icon: const Icon(Icons.refresh),
+                onPressed: _loadBookings,
+              ),
+              filled: true,
+              fillColor: bgWhite,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_bookings.isEmpty)
+            _buildEmptyBookingsState('No bookings for this journey yet.')
+          else if (filtered.isEmpty)
+            _buildEmptyBookingsState('No matching bookings found.')
+          else
+            ...filtered.map(_buildBookingCard),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSeatGrid() {
+    if (_seatLayout.isEmpty) return const SizedBox.shrink();
+
+    final bookingsBySeat = {
+      for (final booking in _bookings)
+        booking['seatNumber']?.toString(): booking,
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Seat Map',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _seatLayout.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 5,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.25,
+            ),
+            itemBuilder: (context, index) {
+              final seat = _seatLayout[index];
+              final booking = bookingsBySeat[seat];
+              final checkedIn = booking?['checkInStatus'] == 'CHECKED_IN';
+              final booked = booking != null;
+              final color = checkedIn
+                  ? successGreen
+                  : booked
+                      ? primaryBlue
+                      : surfaceBlue;
+              final textColor = booked || checkedIn ? Colors.white : textMuted;
+              return Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  seat,
+                  style: GoogleFonts.inter(
+                    color: textColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookingCard(dynamic booking) {
+    final checkedIn = booking['checkInStatus'] == 'CHECKED_IN';
+    final bookingId = booking['id']?.toString() ?? '';
+    final checkingIn = _checkingInBookingIds.contains(bookingId);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color:
+              checkedIn ? successGreen.withOpacity(0.35) : Colors.transparent,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: checkedIn ? successGreen : primaryBlue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  booking['seatNumber']?.toString() ?? '-',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      booking['passengerName'] ?? 'Unknown Passenger',
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w700,
+                        color: textDark,
+                      ),
+                    ),
+                    Text(
+                      booking['passengerPhone']?.toString().isNotEmpty == true
+                          ? booking['passengerPhone']
+                          : 'No phone number',
+                      style: GoogleFonts.inter(fontSize: 12, color: textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              _buildStatusChip(checkedIn ? 'CHECKED IN' : 'PENDING'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '${booking['pickupLocation'] ?? 'Pickup not set'} -> ${booking['dropoffLocation'] ?? 'Drop-off not set'}',
+            style: GoogleFonts.inter(fontSize: 13, color: textDark),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Booking ${booking['bookingCode'] ?? bookingId} | ${booking['bookingStatus'] ?? 'CONFIRMED'}',
+            style: GoogleFonts.inter(fontSize: 12, color: textMuted),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: checkedIn || checkingIn
+                  ? null
+                  : () => _checkInBooking(booking),
+              icon: checkingIn
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(checkedIn ? Icons.check_circle : Icons.how_to_reg),
+              label: Text(checkedIn ? 'Checked In' : 'Check In'),
+              style: FilledButton.styleFrom(
+                backgroundColor: checkedIn ? successGreen : primaryBlue,
+                disabledBackgroundColor: checkedIn ? successGreen : textLight,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(String label) {
+    final checkedIn = label == 'CHECKED IN';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: (checkedIn ? successGreen : warningAmber).withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 10,
+          color: checkedIn ? successGreen : warningAmber,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyBookingsState(String message) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 180),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.event_seat_outlined, size: 42, color: textLight),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: textMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -422,18 +854,53 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 48),
-            if (_isActive) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildStatCard(
-                      "Speed", "${_currentSpeed.toStringAsFixed(0)} km/h"),
-                  _buildStatCard("Duration", _formatDuration(_duration)),
-                ],
+            const SizedBox(height: 20),
+            if (_isActive)
+              Expanded(
+                child: DefaultTabController(
+                  length: 2,
+                  child: Column(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: bgWhite,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: TabBar(
+                          labelColor: primaryBlue,
+                          unselectedLabelColor: textMuted,
+                          indicatorColor: primaryBlue,
+                          tabs: const [
+                            Tab(
+                              icon: Icon(Icons.speed),
+                              text: 'Journey',
+                            ),
+                            Tab(
+                              icon: Icon(Icons.event_seat_outlined),
+                              text: 'Bookings',
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _buildJourneyOverview(),
+                            _buildBookingsPanel(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                child: _buildEmptyBookingsState(
+                  'Start a journey to view passenger bookings.',
+                ),
               ),
-            ],
-            const Spacer(),
+            const SizedBox(height: 16),
             if (!_isActive)
               Container(
                 height: 60,

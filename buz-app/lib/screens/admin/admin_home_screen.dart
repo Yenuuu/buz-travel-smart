@@ -112,6 +112,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 route: '/routes',
               ),
               _buildNavButton(
+                title: 'Fleet Management',
+                subtitle: 'Edit buses, drivers, passwords and PINs',
+                icon: Icons.manage_accounts_outlined,
+                route: '/fleet-management',
+              ),
+              _buildNavButton(
                 title: 'Active Buses',
                 subtitle: 'Live monitor active trip sessions',
                 icon: Icons.radar,

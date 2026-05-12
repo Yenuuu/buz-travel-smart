@@ -99,6 +99,8 @@ model Stop {
   faresTo        Fare[]           @relation("FareTo")
   boardingsFrom  BoardingSession[] @relation("BoardingFrom")
   boardingsTo    BoardingSession[] @relation("BoardingTo")
+  seatBookingsFrom SeatBooking[]  @relation("SeatBookingFrom")
+  seatBookingsTo   SeatBooking[]  @relation("SeatBookingTo")
 }
 
 model Fare {
@@ -238,9 +240,14 @@ model SeatBooking {
   travelDate    DateTime
   timeSlot      String
   fromStopId    String
+  fromStop      Stop              @relation("SeatBookingFrom", fields: [fromStopId], references: [id])
   toStopId      String
+  toStop        Stop              @relation("SeatBookingTo", fields: [toStopId], references: [id])
   paymentStatus SeatPaymentStatus @default(PENDING)
+  checkedInAt   DateTime?
   createdAt     DateTime          @default(now())
+
+  @@unique([busId, seatNumber, travelDate, timeSlot])
 }
 
 // ─────────────────────────────────────────────

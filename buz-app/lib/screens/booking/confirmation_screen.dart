@@ -11,7 +11,8 @@ class ConfirmationScreen extends StatefulWidget {
   State<ConfirmationScreen> createState() => _ConfirmationScreenState();
 }
 
-class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTickerProviderStateMixin {
+class _ConfirmationScreenState extends State<ConfirmationScreen>
+    with SingleTickerProviderStateMixin {
   late Map<String, dynamic> _args;
   bool _isInit = false;
 
@@ -21,8 +22,10 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-    _scaleAnimation = CurvedAnimation(parent: _animController, curve: Curves.elasticOut);
+    _animController = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 600));
+    _scaleAnimation =
+        CurvedAnimation(parent: _animController, curve: Curves.elasticOut);
     _animController.forward();
   }
 
@@ -30,7 +33,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_isInit) {
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null) {
         _args = args;
         _isInit = true;
@@ -45,7 +49,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
   }
 
   void _viewMyBookings() {
-    Navigator.pushNamedAndRemoveUntil(context, '/my-bookings', ModalRoute.withName('/passenger-home'));
+    Navigator.pushNamedAndRemoveUntil(
+        context, '/my-bookings', ModalRoute.withName('/passenger-home'));
   }
 
   @override
@@ -54,6 +59,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
 
     final DateTime parsedDate = DateTime.parse(_args['travelDate']);
     final String dateStr = DateFormat('EEE, d MMM yyyy').format(parsedDate);
+    final seats = (_args['seatNumbers'] as List? ?? [_args['seatNumber']])
+        .map((seat) => seat.toString())
+        .where((seat) => seat.isNotEmpty)
+        .toList();
+    final ticketCount =
+        int.tryParse(_args['ticketCount']?.toString() ?? '') ?? seats.length;
 
     return Scaffold(
       backgroundColor: bgWhite,
@@ -64,27 +75,36 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              
+
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: Container(
-                  width: 90, height: 90,
+                  width: 90,
+                  height: 90,
                   decoration: BoxDecoration(
-                    color: successGreen.withOpacity(0.15),
+                    color: successGreen.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_circle, color: successGreen, size: 56),
+                  child: const Icon(Icons.check_circle,
+                      color: successGreen, size: 56),
                 ),
               ),
               const SizedBox(height: 24),
-              
+
               Text('Booking Confirmed! ✓',
-                style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: textDark)),
+                  style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 8),
-              
+
               Text('Reference: ${_args['confirmationNumber']}',
-                style: GoogleFonts.inter(fontSize: 16, color: primaryBlue, fontWeight: FontWeight.w600, letterSpacing: 1)),
-              
+                  style: GoogleFonts.inter(
+                      fontSize: 16,
+                      color: primaryBlue,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1)),
+
               const SizedBox(height: 48),
 
               // Summary Card
@@ -105,7 +125,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
                     const SizedBox(height: 12),
                     _buildTextRow('Time', _args['timeSlot']),
                     const SizedBox(height: 12),
-                    _buildTextRow('Seat', _args['seatNumber'], color: primaryBlue),
+                    _buildTextRow('Tickets', ticketCount.toString(),
+                        color: primaryBlue),
+                    const SizedBox(height: 12),
+                    _buildTextRow('Seats', seats.join(', '),
+                        color: primaryBlue),
                     const Divider(height: 24, color: Colors.white),
                     _buildTextRow('From', _args['fromStopName']),
                     const SizedBox(height: 6),
@@ -113,7 +137,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
                   ],
                 ),
               ),
-              
+
               const Spacer(),
 
               SizedBox(
@@ -123,10 +147,15 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
                   onPressed: _viewMyBookings,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryBlue,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),
-                  child: Text('View My Bookings', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                  child: Text('View My Bookings',
+                      style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                 ),
               ),
             ],
@@ -136,12 +165,21 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
     );
   }
 
-  Widget _buildTextRow(String label, String value, {Color? color}) {
+  Widget _buildTextRow(String label, dynamic value, {Color? color}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: GoogleFonts.inter(color: textMuted, fontSize: 14)),
-        Text(value, style: GoogleFonts.inter(color: color ?? textDark, fontWeight: FontWeight.bold, fontSize: 14)),
+        Flexible(
+          child: Text(
+            value.toString(),
+            textAlign: TextAlign.right,
+            style: GoogleFonts.inter(
+                color: color ?? textDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 14),
+          ),
+        ),
       ],
     );
   }

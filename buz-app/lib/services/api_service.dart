@@ -23,12 +23,13 @@ class ApiService {
 
   void _handleUnauthorized() async {
     await _authService.logout();
-    // Assuming you have a way to navigate to login. 
+    // Assuming you have a way to navigate to login.
     // Usually handled by triggering state changes or using navigatorKey in main.dart
   }
 
   dynamic _processResponse(http.Response response) {
-    debugPrint('API Response [${response.request?.url.path}]: ${response.statusCode}');
+    debugPrint(
+        'API Response [${response.request?.url.path}]: ${response.statusCode}');
     if (response.body.isNotEmpty) {
       debugPrint('Body: ${response.body}');
     }
@@ -44,7 +45,8 @@ class ApiService {
       }
       return null;
     } else {
-      String errorMessage = 'Request failed with status: ${response.statusCode}';
+      String errorMessage =
+          'Request failed with status: ${response.statusCode}';
       try {
         final errorBody = jsonDecode(response.body);
         if (errorBody['error'] != null) {
@@ -58,8 +60,10 @@ class ApiService {
     }
   }
 
-  Future<dynamic> get(String endpoint) async {
+  Future<dynamic> get(String endpoint,
+      {Map<String, String>? extraHeaders}) async {
     final headers = await _getHeaders();
+    if (extraHeaders != null) headers.addAll(extraHeaders);
     try {
       debugPrint('API GET: $endpoint');
       final response = await BackendClient.send(
@@ -72,16 +76,17 @@ class ApiService {
     }
   }
 
-  Future<dynamic> post(String endpoint, Map<String, dynamic> body, {bool ignoreToken = false}) async {
+  Future<dynamic> post(String endpoint, Map<String, dynamic> body,
+      {bool ignoreToken = false}) async {
     Map<String, String> headers;
     if (ignoreToken) {
-       headers = {'Content-Type': 'application/json'};
-       debugPrint('API POST (Tokens Ignored): $endpoint');
+      headers = {'Content-Type': 'application/json'};
+      debugPrint('API POST (Tokens Ignored): $endpoint');
     } else {
-       headers = await _getHeaders();
-       debugPrint('API POST: $endpoint');
+      headers = await _getHeaders();
+      debugPrint('API POST: $endpoint');
     }
-    
+
     try {
       final response = await BackendClient.send(
         (baseUrl) => http.post(
@@ -97,8 +102,10 @@ class ApiService {
     }
   }
 
-  Future<dynamic> patch(String endpoint, Map<String, dynamic> body) async {
+  Future<dynamic> patch(String endpoint, Map<String, dynamic> body,
+      {Map<String, String>? extraHeaders}) async {
     final headers = await _getHeaders();
+    if (extraHeaders != null) headers.addAll(extraHeaders);
     try {
       final response = await BackendClient.send(
         (baseUrl) => http.patch(

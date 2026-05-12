@@ -31,6 +31,7 @@ import 'screens/admin/approvals_screen.dart';
 import 'screens/admin/routes_screen.dart';
 import 'screens/admin/active_buses_screen.dart';
 import 'screens/admin/complaints_screen.dart';
+import 'screens/admin/fleet_management_screen.dart';
 import 'screens/safety/safety_dashboard_screen.dart';
 import 'screens/safety/post_journey_rating_screen.dart';
 import 'screens/sos_screen.dart';
@@ -187,6 +188,7 @@ class BuzApp extends StatelessWidget {
         '/admin-home': (context) => const AdminHomeScreen(),
         '/approvals': (context) => const ApprovalsScreen(),
         '/routes': (context) => const RoutesScreen(),
+        '/fleet-management': (context) => const FleetManagementScreen(),
         '/active-buses': (context) => const ActiveBusesScreen(),
         '/complaints': (context) => const ComplaintsScreen(),
 

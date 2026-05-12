@@ -2,38 +2,9 @@ const express = require('express');
 const { query, validationResult } = require('express-validator');
 const prisma = require('../utils/prisma');
 const { haversine } = require('../socket/tracking');
+const { deactivateStaleTrips, freshActiveTripWhere } = require('../utils/tripFreshness');
 
 const router = express.Router();
-const ACTIVE_TRIP_GRACE_MS = 90 * 1000;
-
-function activeTripCutoff() {
-  return new Date(Date.now() - ACTIVE_TRIP_GRACE_MS);
-}
-
-function freshActiveTripWhere() {
-  const cutoff = activeTripCutoff();
-  return {
-    isActive: true,
-    OR: [
-      { lastLocationAt: { gte: cutoff } },
-      { lastLocationAt: null, startedAt: { gte: cutoff } },
-    ],
-  };
-}
-
-async function deactivateStaleTrips() {
-  const cutoff = activeTripCutoff();
-  await prisma.tripSession.updateMany({
-    where: {
-      isActive: true,
-      OR: [
-        { lastLocationAt: { lt: cutoff } },
-        { lastLocationAt: null, startedAt: { lt: cutoff } },
-      ],
-    },
-    data: { isActive: false, endedAt: new Date() },
-  });
-}
 
 function normalizeSeatPlan(plan) {
   const seats = Array.isArray(plan) ? plan : plan?.seats;

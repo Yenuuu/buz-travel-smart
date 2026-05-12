@@ -51,6 +51,18 @@ run(process.execPath, [prismaCli, 'validate']);
 run(process.execPath, [
   '-e',
   [
+    "const { ACTIVE_TRIP_GRACE_MS } = require('./src/utils/tripFreshness');",
+    "const minimumGraceMs = 6 * 60 * 60 * 1000;",
+    "if (ACTIVE_TRIP_GRACE_MS < minimumGraceMs) {",
+    "  throw new Error(`Active trip grace window is too short: ${ACTIVE_TRIP_GRACE_MS}ms`);",
+    "}",
+    "console.log('Trip freshness guard check passed');",
+  ].join(' '),
+]);
+
+run(process.execPath, [
+  '-e',
+  [
     "require('dotenv').config();",
     "const prisma = require('./src/utils/prisma');",
     "(async () => {",

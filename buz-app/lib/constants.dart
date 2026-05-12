@@ -22,9 +22,11 @@ String _platformLocalhostUrl(String? configuredUrl) {
 List<String> _platformUrls(List<String?> configuredUrls) {
   final normalized = <String>[];
   for (final configuredUrl in configuredUrls) {
-    final url = _platformLocalhostUrl(configuredUrl).trim();
-    if (url.isNotEmpty && !normalized.contains(url)) {
-      normalized.add(url);
+    for (final rawUrl in (configuredUrl ?? '').split(',')) {
+      final url = _platformLocalhostUrl(rawUrl.trim()).trim();
+      if (url.isNotEmpty && !normalized.contains(url)) {
+        normalized.add(url);
+      }
     }
   }
   return normalized;
@@ -34,12 +36,14 @@ final String BASE_URL = _platformLocalhostUrl(dotenv.env['API_BASE_URL']);
 final List<String> apiBaseUrls = _platformUrls([
   dotenv.env['API_BASE_URL'],
   dotenv.env['API_FALLBACK_URL'],
+  dotenv.env['API_FALLBACK_URLS'],
 ]);
 final String GOOGLE_MAPS_API_KEY = dotenv.env['GOOGLE_MAPS_KEY'] ?? "";
 final String SOCKET_URL = _platformLocalhostUrl(dotenv.env['SOCKET_URL']);
 final List<String> socketUrls = _platformUrls([
   dotenv.env['SOCKET_URL'],
   dotenv.env['SOCKET_FALLBACK_URL'],
+  dotenv.env['SOCKET_FALLBACK_URLS'],
 ]);
 
 // ── Core Brand Colors ────────────────────────────────────────────────────────

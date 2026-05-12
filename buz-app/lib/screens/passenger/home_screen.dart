@@ -132,9 +132,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           permission == LocationPermission.deniedForever) {
         throw Exception('Location permission not granted');
       }
-      final pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      ).timeout(const Duration(seconds: 8));
+      final pos = await _getBestKnownPosition();
       final result = await _api.get(
           '/api/search/nearest-stop?lat=${pos.latitude}&lng=${pos.longitude}');
       if (mounted && result != null) {
@@ -158,6 +156,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         });
       }
       debugPrint('[HomeScreen] Error fetching nearest stop: $e');
+    }
+  }
+
+  Future<Position> _getBestKnownPosition() async {
+    final lastKnown = await Geolocator.getLastKnownPosition();
+    try {
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.medium,
+      ).timeout(const Duration(seconds: 6));
+    } catch (_) {
+      if (lastKnown != null) return lastKnown;
+      rethrow;
     }
   }
 

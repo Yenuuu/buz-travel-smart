@@ -21,6 +21,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
   String? _toStopId;
   String _fromStopName = 'From';
   String _toStopName = 'To';
+  String? _departureTime;
 
   List<dynamic> _buses = [];
   bool _isLoading = true;
@@ -37,6 +38,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         _toStopId = args['toStopId'];
         _fromStopName = args['fromStopName'] ?? 'From';
         _toStopName = args['toStopName'] ?? 'To';
+        _departureTime = args['departureTime'];
         _fetchBuses();
       }
     }
@@ -48,8 +50,11 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
       _errorMessage = null;
     });
     try {
+      final timeQuery = _departureTime == null
+          ? ''
+          : '&time=${Uri.encodeQueryComponent(_departureTime!)}';
       final results = await _api
-          .get('/api/search/buses?fromStopId=$_fromStopId&toStopId=$_toStopId');
+          .get('/api/search/buses?fromStopId=$_fromStopId&toStopId=$_toStopId$timeQuery');
       if (mounted) {
         setState(() {
           _buses = results is List ? results : [];
@@ -433,7 +438,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                   decoration: BoxDecoration(
                     color: hasActiveTrip
                         ? successGreen.withOpacity(0.1)
-                        : Colors.grey.shade100,
+                        : surfaceBlue,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -504,14 +509,17 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                                 arguments: {
                                   'tripSessionId': bus['tripSessionId'],
                                   'busPlate': bus['plateNumber'],
+                                  'routeId': bus['routeId'],
                                   'routeName': bus['routeName'],
                                   'fromStop': {
+                                    'id': bus['fromStopId'] ?? _fromStopId,
                                     'name':
                                         bus['fromStopName'] ?? _fromStopName,
                                     'lat': bus['fromStopLat'] ?? 0.0,
                                     'lng': bus['fromStopLng'] ?? 0.0,
                                   },
                                   'toStop': {
+                                    'id': bus['toStopId'] ?? _toStopId,
                                     'name': bus['toStopName'] ?? _toStopName,
                                     'lat': bus['toStopLat'] ?? 0.0,
                                     'lng': bus['toStopLng'] ?? 0.0,
@@ -529,7 +537,7 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
                     child: Ink(
                       decoration: BoxDecoration(
                         gradient: hasActiveTrip ? primaryGradient : null,
-                        color: hasActiveTrip ? null : Colors.grey.shade200,
+                        color: hasActiveTrip ? null : surfaceBlue,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Container(

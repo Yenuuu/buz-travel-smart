@@ -6,7 +6,7 @@ import 'services/theme_service.dart';
 // ── Environment Configuration ───────────────────────────────────────────────
 String _platformLocalhostUrl(String? configuredUrl) {
   final fallback = defaultTargetPlatform == TargetPlatform.android
-      ? "http://10.0.2.2:3000"
+      ? "http://127.0.0.1:3000"
       : "http://localhost:3000";
 
   if (configuredUrl == null || configuredUrl.isEmpty) return fallback;
@@ -40,6 +40,31 @@ bool _isLocalNetworkHost(String host) {
   return false;
 }
 
+int _portFromConfiguredUrls(List<String?> configuredUrls) {
+  for (final configuredUrl in configuredUrls) {
+    for (final rawUrl in (configuredUrl ?? '').split(',')) {
+      final uri = Uri.tryParse(rawUrl.trim());
+      if (uri != null && uri.hasPort) return uri.port;
+    }
+  }
+  return 3000;
+}
+
+List<String> _platformDefaultUrls(int port) {
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    return [
+      'http://127.0.0.1:$port',
+      'http://localhost:$port',
+      'http://10.0.2.2:$port',
+    ];
+  }
+
+  return [
+    'http://localhost:$port',
+    'http://127.0.0.1:$port',
+  ];
+}
+
 List<String> _platformUrls(List<String?> configuredUrls) {
   final normalized = <String>[];
   for (final configuredUrl in configuredUrls) {
@@ -50,22 +75,31 @@ List<String> _platformUrls(List<String?> configuredUrls) {
       }
     }
   }
+
+  for (final url
+      in _platformDefaultUrls(_portFromConfiguredUrls(configuredUrls))) {
+    if (!normalized.contains(url)) normalized.add(url);
+  }
+
   return normalized;
 }
 
-final String BASE_URL = _platformLocalhostUrl(dotenv.env['API_BASE_URL']);
 final List<String> apiBaseUrls = _platformUrls([
   dotenv.env['API_BASE_URL'],
   dotenv.env['API_FALLBACK_URL'],
   dotenv.env['API_FALLBACK_URLS'],
 ]);
+final String BASE_URL = apiBaseUrls.first;
 final String GOOGLE_MAPS_API_KEY = dotenv.env['GOOGLE_MAPS_KEY'] ?? "";
-final String SOCKET_URL = _platformLocalhostUrl(dotenv.env['SOCKET_URL']);
 final List<String> socketUrls = _platformUrls([
   dotenv.env['SOCKET_URL'],
   dotenv.env['SOCKET_FALLBACK_URL'],
   dotenv.env['SOCKET_FALLBACK_URLS'],
+  dotenv.env['API_BASE_URL'],
+  dotenv.env['API_FALLBACK_URL'],
+  dotenv.env['API_FALLBACK_URLS'],
 ]);
+final String SOCKET_URL = socketUrls.first;
 
 // ── Core Brand Colors ────────────────────────────────────────────────────────
 const Color primaryBlue = Color(0xFF2D60FF); // Vivid primary blue

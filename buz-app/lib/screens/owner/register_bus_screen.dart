@@ -233,7 +233,7 @@ class _RegisterBusScreenState extends State<RegisterBusScreen> {
   Widget _buildSeatGrid() {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: surfaceBlue, borderRadius: BorderRadius.circular(12)),
       child: Column(
         children: List.generate(10, (r) => Row(
           mainAxisAlignment: MainAxisAlignment.center,

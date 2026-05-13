@@ -302,7 +302,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                   onPressed: _selectedSeat == null ? null : _proceed,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryBlue,
-                    disabledBackgroundColor: Colors.grey.shade200,
+                    disabledBackgroundColor: surfaceBlue,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                     elevation: 0,

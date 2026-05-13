@@ -94,7 +94,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
                 decoration: BoxDecoration(
                   color: surfaceBlue,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: surfaceBlue),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,7 +106,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> with SingleTick
                     _buildTextRow('Time', _args['timeSlot']),
                     const SizedBox(height: 12),
                     _buildTextRow('Seat', _args['seatNumber'], color: primaryBlue),
-                    const Divider(height: 24, color: Colors.white),
+                    Divider(height: 24, color: bgWhite),
                     _buildTextRow('From', _args['fromStopName']),
                     const SizedBox(height: 6),
                     _buildTextRow('To', _args['toStopName']),

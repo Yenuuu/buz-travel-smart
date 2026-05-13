@@ -178,7 +178,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 7),
               child:
-                  Container(width: 2, height: 16, color: Colors.grey.shade200),
+                  Container(width: 2, height: 16, color: surfaceBlue),
             ),
             Row(
               children: [

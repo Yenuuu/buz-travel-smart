@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const prisma = require('../utils/prisma');
 const { haversine } = require('../socket/tracking');
 const { deactivateStaleTrips, freshActiveTripWhere } = require('../utils/tripFreshness');
+const { verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
 // ─────────────────────────────────────────────────────────────────────────────
@@ -245,7 +246,7 @@ router.post('/geofence-check', [
   if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
 
   const { userLatitude, userLongitude } = req.body;
-  const GEOFENCE_RADIUS_M = 150;
+  const GEOFENCE_RADIUS_M = 75;
 
   try {
     await deactivateStaleTrips();
@@ -277,6 +278,7 @@ router.post('/geofence-check', [
         nearbyBuses.push({
           tripSessionId: session.id,
           busId: session.busId,
+          routeId: session.bus.routeId,
           plateNumber: session.bus.plateNumber,
           busPlate: session.bus.plateNumber,
           routeNumber: session.bus.route.routeNumber,
@@ -285,6 +287,7 @@ router.post('/geofence-check', [
           currentLongitude: session.currentLongitude,
           currentSpeedKmh: session.currentSpeedKmh,
           distanceMetres: Math.round(distanceMetres),
+          boardingRadiusMetres: GEOFENCE_RADIUS_M,
         });
       }
     }
@@ -326,6 +329,11 @@ router.post('/confirm-boarding', [
     }
 
     const now = new Date();
+    await prisma.boardingSession.updateMany({
+      where: { userId, isActive: true },
+      data: { isActive: false, lastVerifiedAt: now },
+    });
+
     const boardingSession = await prisma.boardingSession.create({
       data: {
         userId,
@@ -359,13 +367,15 @@ router.post('/verify-still-onboard', [
   if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
 
   const { boardingSessionId, userLatitude, userLongitude } = req.body;
-  const OFF_BOARD_THRESHOLD_M = 500;
+  const OFF_BOARD_THRESHOLD_M = 120;
+  const DESTINATION_RADIUS_M = 100;
 
   try {
     const boarding = await prisma.boardingSession.findUnique({
       where: { id: boardingSessionId },
       include: {
         tripSession: true,
+        toStop: true,
       },
     });
 
@@ -377,7 +387,11 @@ router.post('/verify-still-onboard', [
 
     if (trip.currentLatitude == null || trip.currentLongitude == null) {
       // Bus has no location data yet — assume still on board
-      return res.json({ onBoard: true });
+      return res.json({
+        onBoard: true,
+        offBoardThresholdMetres: OFF_BOARD_THRESHOLD_M,
+        destinationRadiusMetres: DESTINATION_RADIUS_M,
+      });
     }
 
     const distanceMetres = haversine(
@@ -388,8 +402,21 @@ router.post('/verify-still-onboard', [
     );
 
     if (distanceMetres > OFF_BOARD_THRESHOLD_M) {
-      return res.json({ onBoard: false, distanceMetres: Math.round(distanceMetres) });
+      return res.json({
+        onBoard: false,
+        distanceMetres: Math.round(distanceMetres),
+        offBoardThresholdMetres: OFF_BOARD_THRESHOLD_M,
+        destinationRadiusMetres: DESTINATION_RADIUS_M,
+      });
     }
+
+    const destinationDistanceMetres = haversine(
+      userLatitude,
+      userLongitude,
+      boarding.toStop.latitude,
+      boarding.toStop.longitude
+    );
+    const nearDestination = destinationDistanceMetres <= DESTINATION_RADIUS_M;
 
     // Still on board — update lastVerifiedAt
     await prisma.boardingSession.update({
@@ -397,9 +424,97 @@ router.post('/verify-still-onboard', [
       data: { lastVerifiedAt: new Date() },
     });
 
-    return res.json({ onBoard: true, distanceMetres: Math.round(distanceMetres) });
+    return res.json({
+      onBoard: true,
+      distanceMetres: Math.round(distanceMetres),
+      destinationDistanceMetres: Math.round(destinationDistanceMetres),
+      nearDestination,
+      offBoardThresholdMetres: OFF_BOARD_THRESHOLD_M,
+      destinationRadiusMetres: DESTINATION_RADIUS_M,
+    });
   } catch (err) {
     console.error('[POST /api/trips/verify-still-onboard]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.post('/end-boarding', verifyToken, [
+  body('boardingSessionId').notEmpty().withMessage('boardingSessionId is required'),
+  body('fareCharged').optional().isFloat({ min: 0 }).withMessage('fareCharged must be a non-negative number'),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+  const { boardingSessionId } = req.body;
+  const fareCharged = req.body.fareCharged == null ? 0 : Number(req.body.fareCharged);
+  const userId = req.user.userId;
+
+  try {
+    const boarding = await prisma.boardingSession.findFirst({
+      where: { id: boardingSessionId, userId },
+      include: {
+        tripSession: {
+          include: {
+            bus: true,
+          },
+        },
+      },
+    });
+
+    if (!boarding) {
+      return res.status(404).json({ error: 'Boarding session not found' });
+    }
+
+    let finalFareCharged = fareCharged;
+    if (finalFareCharged === 0) {
+      const fare = await prisma.fare.findFirst({
+        where: {
+          routeId: boarding.tripSession.bus.routeId,
+          fromStopId: boarding.fromStopId,
+          toStopId: boarding.toStopId,
+        },
+      });
+      if (fare) {
+        finalFareCharged =
+          fare.basePrice +
+          (boarding.tripSession.bus.type === 'AC' ? fare.acSurcharge : 0);
+      }
+    }
+
+    const existingHistory = await prisma.journeyHistory.findFirst({
+      where: {
+        userId,
+        fromStopId: boarding.fromStopId,
+        toStopId: boarding.toStopId,
+        busId: boarding.tripSession.busId,
+        tripSessionId: boarding.tripSessionId,
+      },
+      orderBy: { travelledAt: 'desc' },
+    });
+
+    const history = existingHistory ?? (await prisma.journeyHistory.create({
+      data: {
+        userId,
+        fromStopId: boarding.fromStopId,
+        toStopId: boarding.toStopId,
+        busId: boarding.tripSession.busId,
+        tripSessionId: boarding.tripSessionId,
+        fareCharged: finalFareCharged,
+      },
+    }));
+
+    await prisma.boardingSession.update({
+      where: { id: boardingSessionId },
+      data: { isActive: false, lastVerifiedAt: new Date() },
+    });
+
+    res.json({
+      ended: true,
+      journeyHistoryId: history.id,
+      boardingSessionId,
+    });
+  } catch (err) {
+    console.error('[POST /api/trips/end-boarding]', err.message);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

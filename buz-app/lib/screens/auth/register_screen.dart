@@ -285,7 +285,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             color: selected ? primaryBlue : bgWhite,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? primaryBlue : Colors.grey.shade200,
+              color: selected ? primaryBlue : surfaceBlue,
               width: 2,
             ),
             boxShadow: [

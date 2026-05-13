@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants.dart';
+import '../../services/active_boarding_service.dart';
 import '../../services/api_service.dart';
 import '../../services/geofencing_service.dart';
 
@@ -20,15 +21,19 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
     with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
   final GeofencingService _geofencing = GeofencingService();
+  final ActiveBoardingService _activeBoarding = ActiveBoardingService();
 
   String? _boardingSessionId;
   String? _tripSessionId;
   String? _busPlate;
   String? _routeName;
   String? _toStopName;
+  double _fareCharged = 0;
 
   bool _hasAlighted = false;
   bool _showSosOverlay = false;
+  bool _hasLoadedJourneyArgs = false;
+  bool _destinationPromptOpen = false;
 
   late AnimationController _sosAnimController;
   late Animation<double> _sosScaleAnimation;
@@ -45,19 +50,37 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_boardingSessionId == null) {
-      final args =
-          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
-      if (args != null) {
-        _boardingSessionId = args['boardingSessionId'];
-        _tripSessionId = args['tripSessionId'];
-        _busPlate = args['busPlate'];
-        _routeName = args['routeName'];
-        // Ideally pass fromStopId/toStopId to end the journey via API later, or looking up in the component
-        _toStopName = args['toStopName'] ?? 'Destination';
+    if (_hasLoadedJourneyArgs) return;
+    _hasLoadedJourneyArgs = true;
 
-        _startOnboardVerification();
-      }
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    if (args != null) {
+      _applyJourneyArgs(args);
+      unawaited(_activeBoarding.save(args));
+    } else {
+      unawaited(_restoreActiveJourney());
+    }
+  }
+
+  Future<void> _restoreActiveJourney() async {
+    final active = await _activeBoarding.read();
+    if (!mounted || active == null || _boardingSessionId != null) return;
+    setState(() => _applyJourneyArgs(active, startVerification: false));
+    _startOnboardVerification();
+  }
+
+  void _applyJourneyArgs(Map<String, dynamic> args,
+      {bool startVerification = true}) {
+    _boardingSessionId = args['boardingSessionId']?.toString();
+    _tripSessionId = args['tripSessionId']?.toString();
+    _busPlate = args['busPlate']?.toString();
+    _routeName = args['routeName']?.toString();
+    _toStopName = args['toStopName']?.toString() ?? 'Destination';
+    _fareCharged = (args['fare'] as num?)?.toDouble() ?? 0;
+
+    if (startVerification) {
+      _startOnboardVerification();
     }
   }
 
@@ -70,7 +93,44 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
           setState(() => _hasAlighted = true);
         }
       },
+      onDestinationNearby: _handleDestinationNearby,
     );
+  }
+
+  Future<void> _handleDestinationNearby(Map<String, dynamic> data) async {
+    if (!mounted || _destinationPromptOpen || _hasAlighted) return;
+
+    _destinationPromptOpen = true;
+    final distance = data['destinationDistanceMetres'];
+    final subtitle = distance == null
+        ? 'You are close to $_toStopName.'
+        : 'You are about ${distance}m from $_toStopName.';
+
+    final shouldEnd = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reached your destination?',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Text(subtitle, style: GoogleFonts.inter(color: textDark)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Not yet', style: GoogleFonts.inter(color: textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: primaryBlue),
+            child: Text('End Journey',
+                style: GoogleFonts.inter(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    _destinationPromptOpen = false;
+    if (shouldEnd == true) {
+      await _endJourney();
+    }
   }
 
   @override
@@ -141,25 +201,61 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
     // Stop geofencing
     _geofencing.stopVerification();
 
-    // In a full implementation we'd call `POST /api/history` with fromStop, toStop, etc.
-    // For now we just safely route to post journey rating since history is handled at the end
-    // Assuming backend history requires fromStopId, toStopId, we should pass it
-    // Passing dummy or retrieved IDs for now
     try {
-      final args =
-          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
-      if (args != null && args['boardingSessionId'] != null) {
-        // Here you would call the history endpoint and then:
-        // final historyResult = await api.post('/api/history', {...});
-        Navigator.pushReplacementNamed(context, '/post-journey-rating',
-            arguments: {
-              'historyId': 'mock-history-id',
-            });
+      if (_boardingSessionId != null) {
+        final result = await _api.post('/api/trips/end-boarding', {
+          'boardingSessionId': _boardingSessionId,
+          'fareCharged': _fareCharged,
+        });
+        await _activeBoarding.clear();
+        final historyId =
+            result is Map<String, dynamic> ? result['journeyHistoryId'] : null;
+        if (mounted && historyId != null) {
+          Navigator.pushReplacementNamed(context, '/post-journey-rating',
+              arguments: {
+                'historyId': historyId,
+              });
+        } else if (mounted) {
+          Navigator.pushReplacementNamed(context, '/passenger-home');
+        }
       } else {
+        await _activeBoarding.clear();
         Navigator.pushReplacementNamed(context, '/passenger-home');
       }
     } catch (e) {
-      Navigator.pushReplacementNamed(context, '/passenger-home');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not end journey: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmEndJourney() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('End journey?',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Text('This will complete your current bus journey.',
+            style: GoogleFonts.inter(color: textDark)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: GoogleFonts.inter(color: textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: successGreen),
+            child: Text('End Journey',
+                style: GoogleFonts.inter(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _endJourney();
     }
   }
 
@@ -386,7 +482,7 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
               // Journey Status Bar
               Container(
                 width: double.infinity,
-                color: Colors.white,
+                color: bgWhite,
                 padding:
                     const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
                 child: Row(
@@ -527,6 +623,12 @@ class _SafetyDashboardScreenState extends State<SafetyDashboardScreen>
                         icon: Icons.flag,
                         iconColor: const Color(0xFFEA580C), // Orange
                         onTap: _showReportComplaint,
+                      ),
+                      _buildActionCard(
+                        title: 'End Journey',
+                        icon: Icons.check_circle_outline,
+                        iconColor: successGreen,
+                        onTap: _confirmEndJourney,
                       ),
 
                       const SizedBox(height: 30),

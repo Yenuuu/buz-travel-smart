@@ -149,7 +149,7 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
                   onPressed: (_rating == 0 || _isSubmitting) ? null : _submitRating,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryBlue,
-                    disabledBackgroundColor: Colors.grey.shade200,
+                    disabledBackgroundColor: surfaceBlue,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),

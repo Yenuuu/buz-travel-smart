@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../services/backend_client.dart';
 import '../../widgets/portal_app_bar.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -13,6 +15,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final ApiService _api = ApiService();
+  IO.Socket? _alertSocket;
 
   int _pendingBuses = 0;
   int _pendingDrivers = 0;
@@ -23,7 +26,56 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchStats();
+    _fetchStats().whenComplete(() {
+      if (mounted) _connectAdminAlerts();
+    });
+  }
+
+  @override
+  void dispose() {
+    _alertSocket?.disconnect();
+    _alertSocket?.dispose();
+    super.dispose();
+  }
+
+  void _connectAdminAlerts() {
+    _alertSocket?.disconnect();
+    _alertSocket?.dispose();
+
+    _alertSocket = IO.io(
+      BackendClient.lastSuccessfulBaseUrl ?? SOCKET_URL,
+      <String, dynamic>{
+        'transports': ['websocket'],
+        'autoConnect': false,
+        'reconnection': true,
+      },
+    );
+
+    _alertSocket!.onConnect((_) {
+      _alertSocket!.emit('join-admin-alerts');
+    });
+
+    _alertSocket!.on('sos_alert', (data) {
+      if (!mounted) return;
+      final busPlate = data is Map ? data['busPlate'] : null;
+      final routeName = data is Map ? data['routeName'] : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: sosRed,
+          content: Text(
+            'SOS alert: ${busPlate ?? 'Bus'} ${routeName == null ? '' : 'on $routeName'}',
+            style: GoogleFonts.inter(color: Colors.white),
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            textColor: Colors.white,
+            onPressed: () => Navigator.pushNamed(context, '/active-buses'),
+          ),
+        ),
+      );
+    });
+
+    _alertSocket!.connect();
   }
 
   Future<void> _fetchStats() async {

@@ -388,7 +388,7 @@ class _BookingsHomeScreenState extends State<BookingsHomeScreen> {
                       style: GoogleFonts.inter(
                           color: isPast ? textMuted : Colors.white,
                           fontWeight: FontWeight.w600)),
-                  backgroundColor: isPast ? Colors.grey.shade200 : primaryBlue,
+                  backgroundColor: isPast ? surfaceBlue : primaryBlue,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                       side: const BorderSide(color: Colors.transparent)),

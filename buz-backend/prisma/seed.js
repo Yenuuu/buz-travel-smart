@@ -2,7 +2,7 @@
  * BuZ Travel Smart — Database Seed Script
  *
  * Seeds:
- *  - Route 100 (Colombo Fort → Kottawa), 8 stops, all fares
+ *  - Route 100 (Pettah → Moratuwa), 7 stops, all fares
  *  - Route 101 (Colombo Fort → Moratuwa), 8 stops, all fares
  *  - 1 BUS_OWNER user (demo owner)
  *  - 2 APPROVED buses (one AC with seat plan, one NON_AC)
@@ -24,14 +24,13 @@ const prisma = new PrismaClient();
 // ──────────────────────────────────────────────────────────────────────────────
 
 const route100Stops = [
-  { sequence: 1, name: 'Colombo Fort',  latitude: 6.9344, longitude: 79.8428 },
-  { sequence: 2, name: 'Pettah',        latitude: 6.9385, longitude: 79.8497 },
-  { sequence: 3, name: 'Maradana',      latitude: 6.9286, longitude: 79.8626 },
-  { sequence: 4, name: 'Borella',       latitude: 6.9156, longitude: 79.8742 },
-  { sequence: 5, name: 'Narahenpita',   latitude: 6.8983, longitude: 79.8773 },
-  { sequence: 6, name: 'Nugegoda',      latitude: 6.8721, longitude: 79.8878 },
-  { sequence: 7, name: 'Maharagama',    latitude: 6.8478, longitude: 79.9265 },
-  { sequence: 8, name: 'Kottawa',       latitude: 6.8274, longitude: 79.9665 },
+  { sequence: 1, name: 'Pettah',        latitude: 6.9385, longitude: 79.8497 },
+  { sequence: 2, name: 'Slave Island',  latitude: 6.9178, longitude: 79.8490 },
+  { sequence: 3, name: 'Bambalapitiya', latitude: 6.8924, longitude: 79.8558 },
+  { sequence: 4, name: 'Wellawatte',    latitude: 6.8724, longitude: 79.8600 },
+  { sequence: 5, name: 'Dehiwala',      latitude: 6.8511, longitude: 79.8650 },
+  { sequence: 6, name: 'Mount Lavinia', latitude: 6.8385, longitude: 79.8651 },
+  { sequence: 7, name: 'Moratuwa',      latitude: 6.7971, longitude: 79.8817 },
 ];
 
 const route101Stops = [
@@ -135,11 +134,14 @@ async function main() {
   console.log('\nCreating Route 100...');
   const route100 = await prisma.route.upsert({
     where: { routeNumber: '100' },
-    update: {},
+    update: {
+      name: 'Pettah to Moratuwa',
+      description: 'Coastal corridor from Pettah to Moratuwa',
+    },
     create: {
       routeNumber: '100',
-      name: 'Colombo Fort to Kottawa',
-      description: 'Main corridor via Narahenpita and Nugegoda',
+      name: 'Pettah to Moratuwa',
+      description: 'Coastal corridor from Pettah to Moratuwa',
     },
   });
   console.log(`  ✓ Route 100: ${route100.name}`);

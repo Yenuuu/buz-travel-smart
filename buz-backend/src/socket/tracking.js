@@ -30,6 +30,11 @@ function registerTrackingHandlers(io) {
       console.log(`Socket ${socket.id} joined room trip-${tripSessionId}`);
     });
 
+    socket.on('join-admin-alerts', () => {
+      socket.join('admin-alerts');
+      console.log(`Socket ${socket.id} joined room admin-alerts`);
+    });
+
     // ── location ───────────────────────────────────────────────────────────────
     // Client: { tripSessionId, latitude, longitude, speed, timestamp }
     socket.on('location', async (data) => {

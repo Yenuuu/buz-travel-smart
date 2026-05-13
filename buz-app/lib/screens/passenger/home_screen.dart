@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../constants.dart';
+import '../../services/active_boarding_service.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/geofencing_service.dart';
@@ -26,6 +27,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   final ApiService _api = ApiService();
   final AuthService _auth = AuthService();
   final GeofencingService _geofencing = GeofencingService();
+  final ActiveBoardingService _activeBoarding = ActiveBoardingService();
 
   String _userName = '';
   String _userInitial = '';
@@ -35,10 +37,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   String? _nearestStopName;
   String? _selectedFromStopId;
   String? _selectedToStopId;
+  String? _selectedDepartureTime;
   bool _isLoadingStops = true;
   bool _isLoadingNearest = false;
   bool _isLoadingBuses = false;
   String? _stopsError;
+  Map<String, dynamic>? _activeJourney;
+  bool _isBoardingSheetOpen = false;
 
   int _currentNavIndex = 0;
 
@@ -89,6 +94,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
           _userInitial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
         });
       }
+      await _loadActiveJourney();
       await _loadAllStops();
       if (!mounted) return;
       unawaited(_fetchNearestStop());
@@ -188,8 +194,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     if (_selectedFromStopId == null || _selectedToStopId == null) return;
     setState(() => _isLoadingBuses = true);
     try {
+      final timeQuery = _selectedDepartureTime == null
+          ? ''
+          : '&time=${Uri.encodeQueryComponent(_selectedDepartureTime!)}';
       final results = await _api.get(
-          '/api/search/buses?fromStopId=$_selectedFromStopId&toStopId=$_selectedToStopId');
+          '/api/search/buses?fromStopId=$_selectedFromStopId&toStopId=$_selectedToStopId$timeQuery');
       if (mounted) {
         setState(() {
           _availableBuses = results is List ? results : [];
@@ -211,6 +220,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   }
 
   void _showBoardingConfirmation(List<dynamic> nearbyBuses) {
+    if (_isBoardingSheetOpen || _activeJourney != null) return;
+    _isBoardingSheetOpen = true;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -219,8 +230,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         nearbyBuses: nearbyBuses,
         allStops: _allStops,
         geofencingService: _geofencing,
+        activeBoardingService: _activeBoarding,
       ),
-    );
+    ).whenComplete(() {
+      _isBoardingSheetOpen = false;
+      unawaited(_loadActiveJourney());
+    });
+  }
+
+  void _resumeActiveJourney() {
+    final active = _activeJourney;
+    if (active == null) return;
+    Navigator.pushNamed(context, '/safety-dashboard', arguments: active)
+        .then((_) => _loadActiveJourney());
   }
 
   void _searchBuses() {
@@ -247,7 +269,15 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       'toStopId': _selectedToStopId,
       'fromStopName': fromStop?['name'] ?? 'From',
       'toStopName': toStop?['name'] ?? 'To',
+      'departureTime': _selectedDepartureTime,
     });
+  }
+
+  Future<void> _loadActiveJourney() async {
+    final active = await _activeBoarding.read();
+    if (mounted) {
+      setState(() => _activeJourney = active);
+    }
   }
 
   Future<void> _openSearchSheet() async {
@@ -280,10 +310,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         initialToId: _selectedToStopId,
         nearestStopId: _nearestStopId,
         nearestStopName: _nearestStopName,
-        onSearch: (fromId, toId) {
+        initialDepartureTime: _selectedDepartureTime,
+        onSearch: (fromId, toId, departureTime) {
           setState(() {
             _selectedFromStopId = fromId;
             _selectedToStopId = toId;
+            _selectedDepartureTime = departureTime;
           });
           unawaited(_fetchAvailableBuses());
           _searchBuses();
@@ -334,6 +366,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
 
                         // ── Search bar ────────────────────────────────────
                         _buildSearchBar(),
+
+                        if (_activeJourney != null) ...[
+                          const SizedBox(height: 14),
+                          _buildActiveJourneyPill(),
+                        ],
 
                         const SizedBox(height: 24),
 
@@ -553,6 +590,65 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   }
 
   // ── Section Header ─────────────────────────────────────────────────────────
+  Widget _buildActiveJourneyPill() {
+    final busPlate = _activeJourney?['busPlate'] ??
+        _activeJourney?['plateNumber'] ??
+        'your bus';
+    final toStop = _activeJourney?['toStopName'] ?? 'destination';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: InkWell(
+        onTap: _resumeActiveJourney,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: _surfaceColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: successGreen.withOpacity(0.35)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: successGreen.withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.directions_bus_rounded,
+                    color: successGreen, size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Your Bus: $busPlate',
+                        style: GoogleFonts.inter(
+                          color: _primaryTextColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        )),
+                    Text('Tap to resume safety dashboard to $toStop',
+                        style: GoogleFonts.inter(
+                          color: _secondaryTextColor,
+                          fontSize: 12,
+                        ),
+                        overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: _secondaryTextColor),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(String title, {VoidCallback? onSeeAll}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -833,13 +929,16 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                 Navigator.pushNamed(context, '/live-tracking', arguments: {
                   'tripSessionId': bus['tripSessionId'],
                   'busPlate': plate,
+                  'routeId': bus['routeId'],
                   'routeName': routeName,
                   'fromStop': {
+                    'id': bus['fromStopId'] ?? _selectedFromStopId,
                     'name': bus['fromStopName'] ?? 'From Stop',
                     'lat': bus['fromStopLat'] ?? 0.0,
                     'lng': bus['fromStopLng'] ?? 0.0,
                   },
                   'toStop': {
+                    'id': bus['toStopId'] ?? _selectedToStopId,
                     'name': bus['toStopName'] ?? 'To Stop',
                     'lat': bus['toStopLat'] ?? 0.0,
                     'lng': bus['toStopLng'] ?? 0.0,
@@ -1073,21 +1172,30 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          setState(() => _currentNavIndex = index);
           switch (index) {
             case 0:
+              setState(() => _currentNavIndex = 0);
               break;
             case 1:
-              Navigator.pushNamed(context, '/live-tracking');
+              setState(() => _currentNavIndex = index);
+              Navigator.pushNamed(context, '/live-tracking').then((_) {
+                if (mounted) setState(() => _currentNavIndex = 0);
+              });
               break;
             case 2:
-              Navigator.pushNamed(context, '/my-bookings');
+              setState(() => _currentNavIndex = index);
+              Navigator.pushNamed(context, '/my-bookings').then((_) {
+                if (mounted) setState(() => _currentNavIndex = 0);
+              });
               break;
             case 3:
+              setState(() => _currentNavIndex = index);
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SosScreen()),
-              );
+              ).then((_) {
+                if (mounted) setState(() => _currentNavIndex = 0);
+              });
               break;
           }
         },
@@ -1134,7 +1242,9 @@ class _SearchJourneySheet extends StatefulWidget {
   final String? initialToId;
   final String? nearestStopId;
   final String? nearestStopName;
-  final void Function(String fromId, String toId) onSearch;
+  final String? initialDepartureTime;
+  final void Function(String fromId, String toId, String? departureTime)
+      onSearch;
 
   const _SearchJourneySheet({
     required this.allStops,
@@ -1143,6 +1253,7 @@ class _SearchJourneySheet extends StatefulWidget {
     required this.initialToId,
     required this.nearestStopId,
     required this.nearestStopName,
+    required this.initialDepartureTime,
     required this.onSearch,
   });
 
@@ -1153,12 +1264,41 @@ class _SearchJourneySheet extends StatefulWidget {
 class _SearchJourneySheetState extends State<_SearchJourneySheet> {
   String? _fromId;
   String? _toId;
+  TimeOfDay? _departureTime;
 
   @override
   void initState() {
     super.initState();
     _fromId = widget.initialFromId;
     _toId = widget.initialToId;
+    _departureTime = _parseTime(widget.initialDepartureTime);
+  }
+
+  TimeOfDay? _parseTime(String? value) {
+    if (value == null || value.isEmpty) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _formatTimeForQuery(TimeOfDay time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  Future<void> _pickDepartureTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _departureTime ?? TimeOfDay.now(),
+    );
+    if (picked != null) {
+      setState(() => _departureTime = picked);
+    }
   }
 
   @override
@@ -1262,6 +1402,11 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
               hint: 'Select destination stop',
             ),
           ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: _buildTimeSelector(),
+          ),
           const SizedBox(height: 24),
 
           // Search button
@@ -1274,12 +1419,18 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
                 onPressed: (_fromId != null && _toId != null)
                     ? () {
                         Navigator.pop(context);
-                        widget.onSearch(_fromId!, _toId!);
+                        widget.onSearch(
+                          _fromId!,
+                          _toId!,
+                          _departureTime == null
+                              ? null
+                              : _formatTimeForQuery(_departureTime!),
+                        );
                       }
                     : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primaryBlue,
-                  disabledBackgroundColor: Colors.grey.shade200,
+                  disabledBackgroundColor: surfaceBlue,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                   elevation: 0,
@@ -1297,6 +1448,68 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
           const SizedBox(height: 28),
         ],
       ),
+    );
+  }
+
+  Widget _buildTimeSelector() {
+    final label = _departureTime == null
+        ? 'Any time'
+        : _departureTime!.format(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.schedule_rounded, size: 14, color: primaryBlue),
+            const SizedBox(width: 6),
+            Text('TIME',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: textMuted,
+                  letterSpacing: 1,
+                )),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: _pickDepartureTime,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: surfaceBlue,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.access_time_rounded,
+                          size: 18, color: textMuted),
+                      const SizedBox(width: 10),
+                      Text(label,
+                          style: GoogleFonts.inter(
+                              color: textDark, fontSize: 14)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_departureTime != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => setState(() => _departureTime = null),
+                icon: Icon(Icons.close_rounded, color: textMuted),
+                tooltip: 'Clear time',
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -1434,12 +1647,14 @@ class BoardingConfirmationSheet extends StatefulWidget {
   final List<dynamic> nearbyBuses;
   final List<dynamic> allStops;
   final GeofencingService geofencingService;
+  final ActiveBoardingService activeBoardingService;
 
   const BoardingConfirmationSheet({
     super.key,
     required this.nearbyBuses,
     required this.allStops,
     required this.geofencingService,
+    required this.activeBoardingService,
   });
 
   @override
@@ -1471,8 +1686,16 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
       _selectedToStopId = null;
       _loadingStops = true;
     });
+    final routeId = bus['routeId']?.toString();
+    final routeStops = routeId == null
+        ? widget.allStops
+        : widget.allStops
+            .where((stop) => stop['routeId']?.toString() == routeId)
+            .toList();
     setState(() {
-      _routeStops = widget.allStops;
+      _routeStops = routeStops
+        ..sort((a, b) => (a['sequence'] as int? ?? 0)
+            .compareTo(b['sequence'] as int? ?? 0));
       _loadingStops = false;
     });
   }
@@ -1483,7 +1706,23 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
     try {
       final user = await _auth.getCurrentUser();
       final userId = user?['id'];
-      final fromStopId = await _findNearestStopId();
+      final fromStopId =
+          await _findNearestStopId(routeId: _selectedBus!['routeId']);
+      final toStop = _routeStops.cast<Map<String, dynamic>>().firstWhere(
+            (stop) => stop['id'] == _selectedToStopId,
+            orElse: () => <String, dynamic>{},
+          );
+      final activeJourney = <String, dynamic>{
+        'boardingSessionId': null,
+        'tripSessionId': _selectedBus!['tripSessionId'],
+        'busId': _selectedBus!['busId'],
+        'busPlate': _selectedBus!['busPlate'] ?? _selectedBus!['plateNumber'],
+        'routeName': _selectedBus!['routeName'],
+        'fromStopId': fromStopId,
+        'toStopId': _selectedToStopId,
+        'toStopName': toStop['name'] ?? 'Destination',
+        'fare': _selectedBus!['fare'] ?? 0,
+      };
       final result = await _api.post('/api/trips/confirm-boarding', {
         'userId': userId,
         'tripSessionId': _selectedBus!['tripSessionId'],
@@ -1491,16 +1730,13 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
         'toStopId': _selectedToStopId,
       });
       final boardingSessionId = result['boardingSessionId'];
+      activeJourney['boardingSessionId'] = boardingSessionId;
+      await widget.activeBoardingService.save(activeJourney);
       widget.geofencingService.stopMonitoring();
       if (mounted) {
         Navigator.pop(context);
-        Navigator.pushNamed(context, '/safety-dashboard', arguments: {
-          'boardingSessionId': boardingSessionId,
-          'tripSessionId': _selectedBus!['tripSessionId'],
-          'busPlate': _selectedBus!['busPlate'],
-          'routeName': _selectedBus!['routeName'],
-          'toStopId': _selectedToStopId,
-        });
+        Navigator.pushNamed(context, '/safety-dashboard',
+            arguments: activeJourney);
       }
     } catch (e) {
       if (mounted) {
@@ -1512,7 +1748,36 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
     }
   }
 
-  Future<String?> _findNearestStopId() async {
+  Future<String?> _findNearestStopId({dynamic routeId}) async {
+    try {
+      final pos = await Geolocator.getCurrentPosition();
+      final scopedStops = widget.allStops
+          .where((stop) => routeId == null
+              ? true
+              : stop['routeId']?.toString() == routeId.toString())
+          .toList();
+      if (scopedStops.isNotEmpty) {
+        scopedStops.sort((a, b) {
+          final aDistance = Geolocator.distanceBetween(
+            pos.latitude,
+            pos.longitude,
+            (a['latitude'] as num).toDouble(),
+            (a['longitude'] as num).toDouble(),
+          );
+          final bDistance = Geolocator.distanceBetween(
+            pos.latitude,
+            pos.longitude,
+            (b['latitude'] as num).toDouble(),
+            (b['longitude'] as num).toDouble(),
+          );
+          return aDistance.compareTo(bDistance);
+        });
+        return scopedStops.first['id'];
+      }
+    } catch (_) {
+      // Fall through to the route-agnostic API fallback.
+    }
+
     try {
       final pos = await Geolocator.getCurrentPosition();
       final result = await _api.get(
@@ -1601,7 +1866,7 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
                         decoration: BoxDecoration(
                           color: surfaceBlue,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: surfaceBlue),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -1686,7 +1951,7 @@ class _BoardingConfirmationSheetState extends State<BoardingConfirmationSheet> {
           color: selected ? primaryBlue.withOpacity(0.04) : bgWhite,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? primaryBlue : Colors.grey.shade100,
+            color: selected ? primaryBlue : surfaceBlue,
             width: selected ? 2 : 1,
           ),
           boxShadow: [

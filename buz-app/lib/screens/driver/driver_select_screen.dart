@@ -21,7 +21,8 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_busInfo == null) {
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null) {
         _busInfo = args['busInfo'];
         _busSessionToken = args['busSessionToken'];
@@ -32,14 +33,16 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
 
   Future<void> _fetchDrivers() async {
     try {
-      final drivers = await _apiService.get('/api/driver/assigned-drivers/${_busInfo!['id']}');
+      final drivers = await _apiService
+          .get('/api/driver/assigned-drivers/${_busInfo!['id']}');
       setState(() {
         _drivers = drivers;
         _isLoading = false;
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
         setState(() => _isLoading = false);
       }
     }
@@ -49,20 +52,23 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: _PinValidationSheet(
           driver: driver,
           apiService: _apiService,
           onSuccess: (driverName) {
             Navigator.pop(context); // Close sheet
-            Navigator.pushReplacementNamed(context, '/journey-dashboard', arguments: {
-              'busInfo': _busInfo,
-              'driverId': driver['id'],
-              'driverName': driverName,
-              'busSessionToken': _busSessionToken
-            });
+            Navigator.pushReplacementNamed(context, '/journey-dashboard',
+                arguments: {
+                  'busInfo': _busInfo,
+                  'driverId': driver['id'],
+                  'driverName': driverName,
+                  'busSessionToken': _busSessionToken
+                });
           },
         ),
       ),
@@ -91,32 +97,45 @@ class _DriverSelectScreenState extends State<DriverSelectScreen> {
               ),
               child: Column(
                 children: [
-                  Text(_busInfo!['plateNumber'], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text(_busInfo!['plateNumber'],
+                      style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white)),
                   const SizedBox(height: 8),
-                  Text(_busInfo!['routeName'], style: const TextStyle(fontSize: 16, color: Colors.white70)),
+                  Text(_busInfo!['routeName'],
+                      style:
+                          const TextStyle(fontSize: 16, color: Colors.white70)),
                 ],
               ),
             ),
             const SizedBox(height: 32),
-            const Text(
+            Text(
               "Who is driving today?",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textDark),
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: textDark),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             Expanded(
               child: _drivers.isEmpty
-                  ? const Center(child: Text("No approved drivers assigned to this bus."))
+                  ? const Center(
+                      child: Text("No approved drivers assigned to this bus."))
                   : ListView.builder(
                       itemCount: _drivers.length,
                       itemBuilder: (context, index) {
                         final driver = _drivers[index];
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                           child: ListTile(
-                            leading: const CircleAvatar(backgroundColor: surfaceBlue, child: Icon(Icons.person, color: textDark)),
-                            title: Text(driver['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                            leading: CircleAvatar(
+                                backgroundColor: surfaceBlue,
+                                child: Icon(Icons.person, color: textDark)),
+                            title: Text(driver['name'],
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 18)),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => _showPinDialog(driver),
                           ),
@@ -136,7 +155,10 @@ class _PinValidationSheet extends StatefulWidget {
   final ApiService apiService;
   final Function(String driverName) onSuccess;
 
-  const _PinValidationSheet({required this.driver, required this.apiService, required this.onSuccess});
+  const _PinValidationSheet(
+      {required this.driver,
+      required this.apiService,
+      required this.onSuccess});
 
   @override
   State<_PinValidationSheet> createState() => _PinValidationSheetState();
@@ -148,19 +170,18 @@ class _PinValidationSheetState extends State<_PinValidationSheet> {
 
   Future<void> _verifyPin() async {
     if (_pinController.text.length != 4) return;
-    
+
     setState(() => _isLoading = true);
     try {
-      final response = await widget.apiService.post('/api/driver/verify-pin', {
-        'driverId': widget.driver['id'],
-        'pin': _pinController.text
-      });
+      final response = await widget.apiService.post('/api/driver/verify-pin',
+          {'driverId': widget.driver['id'], 'pin': _pinController.text});
       if (response['verified'] == true) {
         widget.onSuccess(response['driverName']);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: sosRed));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString()), backgroundColor: sosRed));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -174,7 +195,9 @@ class _PinValidationSheetState extends State<_PinValidationSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text("Enter PIN for ${widget.driver['name']}", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text("Enter PIN for ${widget.driver['name']}",
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
           TextField(
             controller: _pinController,

@@ -6,7 +6,7 @@ import 'backend_client.dart';
 
 class AuthService {
   final _storage = const FlutterSecureStorage();
-  
+
   static const _tokenKey = 'jwt_token';
   static const _userKey = 'user_data';
 
@@ -15,7 +15,8 @@ class AuthService {
     await _storage.write(key: _userKey, value: jsonEncode(user));
   }
 
-  Future<void> register(String name, String email, String phone, String password, String role) async {
+  Future<void> register(String name, String email, String phone,
+      String password, String role) async {
     final response = await BackendClient.send(
       (baseUrl) => http.post(
         Uri.parse('$baseUrl/api/auth/register'),

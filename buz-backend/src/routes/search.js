@@ -23,6 +23,50 @@ function normalizeSeatPlan(plan) {
     .map((seat) => seat.trim());
 }
 
+function timeToMinutes(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+
+  return hours * 60 + minutes;
+}
+
+function parseTimeSlots(value) {
+  try {
+    const slots = value ? JSON.parse(value) : [];
+    if (!Array.isArray(slots)) return [];
+    return slots
+      .map((slot) => String(slot).trim())
+      .filter((slot) => timeToMinutes(slot) != null)
+      .sort((a, b) => timeToMinutes(a) - timeToMinutes(b));
+  } catch (_) {
+    return [];
+  }
+}
+
+function pickDepartureTime(timeSlots, requestedTime) {
+  if (timeSlots.length === 0) return null;
+  const requestedMinutes = timeToMinutes(requestedTime);
+  if (requestedMinutes == null) return timeSlots[0];
+
+  return (
+    timeSlots.find((slot) => timeToMinutes(slot) >= requestedMinutes) ?? null
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/search/stops
 // Returns all stops with id, name, routeId, sequence, latitude, longitude
@@ -100,11 +144,15 @@ router.get('/nearest-stop', [
 router.get('/buses', [
   query('fromStopId').notEmpty().withMessage('fromStopId is required'),
   query('toStopId').notEmpty().withMessage('toStopId is required'),
+  query('time')
+    .optional()
+    .matches(/^\d{1,2}:\d{2}$/)
+    .withMessage('time must be HH:mm'),
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
 
-  const { fromStopId, toStopId } = req.query;
+  const { fromStopId, toStopId, time } = req.query;
 
   try {
     await deactivateStaleTrips();
@@ -180,11 +228,11 @@ router.get('/buses', [
           })
         : null;
 
+      if (!fareRecord) return null;
+
       // Calculate fare
-      let fare = 0;
-      if (fareRecord) {
-        fare = fareRecord.basePrice + (bus.type === 'AC' ? fareRecord.acSurcharge : 0);
-      }
+      const fare =
+        fareRecord.basePrice + (bus.type === 'AC' ? fareRecord.acSurcharge : 0);
 
       // Seat availability
       let estimatedSeatsLeft = null;
@@ -209,14 +257,9 @@ router.get('/buses', [
         estimatedSeatsLeft = Math.max(0, totalSeats - paidBookingsCount);
       }
 
-      // Parse time slots
-      let departureTime = null;
-      try {
-        if (bus.timeSlots) {
-          const slots = JSON.parse(bus.timeSlots);
-          departureTime = Array.isArray(slots) && slots.length > 0 ? slots[0] : null;
-        }
-      } catch (_) {}
+      const timeSlots = parseTimeSlots(bus.timeSlots);
+      const departureTime = pickDepartureTime(timeSlots, time);
+      if (time && !activeTrip && departureTime == null) return null;
 
       return {
         busId: bus.id,
@@ -230,6 +273,7 @@ router.get('/buses', [
         fromStopLng: routePair?.fromStop.longitude ?? fromStop.longitude,
         toStopLat: routePair?.toStop.latitude ?? toStop.latitude,
         toStopLng: routePair?.toStop.longitude ?? toStop.longitude,
+        routeId: bus.routeId,
         routeNumber: bus.route.routeNumber,
         routeName: bus.route.name,
         fare,
@@ -241,10 +285,11 @@ router.get('/buses', [
         seatDisclaimerRequired,
         seatBookingEnabled: bus.seatBookingEnabled,
         departureTime,
+        timeSlots,
       };
     }));
 
-    res.json(result);
+    res.json(result.filter(Boolean));
   } catch (err) {
     console.error('[GET /api/search/buses]', err.message);
     res.status(500).json({ error: 'Internal server error' });

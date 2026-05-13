@@ -93,7 +93,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       color: surfaceBlue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded,
+                    child: Icon(Icons.arrow_back_ios_new_rounded,
                         color: textDark, size: 18),
                   ),
                 )

@@ -18,6 +18,10 @@ class GeofencingService {
 
   // Keep track of notified buses to avoid spamming
   final Set<String> _notifiedBuses = {};
+  String? _lastNearbyPromptKey;
+  DateTime? _lastNearbyPromptAt;
+  int _offBoardFailures = 0;
+  bool _destinationPrompted = false;
 
   Future<String?> _getUserId() async {
     final userDataStr = await _storage.read(key: 'user_data');
@@ -82,7 +86,21 @@ class GeofencingService {
               result is List ? result : (result['nearbyBuses'] ?? []);
 
           if (nearbyBuses.isNotEmpty) {
-            onBusNearby(nearbyBuses);
+            final promptKey = nearbyBuses
+                .map((bus) => (bus['tripSessionId'] ?? bus['busId']).toString())
+                .toList()
+              ..sort();
+            final key = promptKey.join(',');
+            final now = DateTime.now();
+            final promptExpired = _lastNearbyPromptAt == null ||
+                now.difference(_lastNearbyPromptAt!) >
+                    const Duration(minutes: 5);
+
+            if (_lastNearbyPromptKey != key || promptExpired) {
+              _lastNearbyPromptKey = key;
+              _lastNearbyPromptAt = now;
+              onBusNearby(nearbyBuses);
+            }
 
             // Trigger local notification for the first nearby bus detected
             final firstBus = nearbyBuses[0];
@@ -106,6 +124,8 @@ class GeofencingService {
           } else {
             // Clear cache if no buses nearby so we can notify again later
             _notifiedBuses.clear();
+            _lastNearbyPromptKey = null;
+            _lastNearbyPromptAt = null;
           }
         }
       } catch (e) {
@@ -130,8 +150,11 @@ class GeofencingService {
   void startOnboardVerification({
     required String boardingSessionId,
     required VoidCallback onAlightDetected,
+    ValueChanged<Map<String, dynamic>>? onDestinationNearby,
   }) {
     _onboardTimer?.cancel();
+    _offBoardFailures = 0;
+    _destinationPrompted = false;
     _onboardTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       try {
         final position = await Geolocator.getCurrentPosition(
@@ -152,7 +175,20 @@ class GeofencingService {
         if (response.statusCode == 200) {
           final result = jsonDecode(response.body);
           if (result['onBoard'] == false) {
-            onAlightDetected();
+            _offBoardFailures += 1;
+            if (_offBoardFailures >= 2) {
+              _offBoardFailures = 0;
+              onAlightDetected();
+            }
+          } else {
+            _offBoardFailures = 0;
+          }
+
+          if (result is Map<String, dynamic> &&
+              result['nearDestination'] == true &&
+              !_destinationPrompted) {
+            _destinationPrompted = true;
+            onDestinationNearby?.call(result);
           }
         }
       } catch (e) {

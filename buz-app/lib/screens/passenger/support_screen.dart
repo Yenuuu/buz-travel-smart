@@ -18,13 +18,15 @@ class SupportScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: bgSurface,
       appBar: AppBar(
-        title: Text("Help & Support", style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        title: Text("Help & Support",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
+          icon:
+              Icon(Icons.arrow_back_ios_new_rounded, color: textDark, size: 20),
         ),
       ),
       body: SingleChildScrollView(
@@ -39,13 +41,14 @@ class SupportScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.support_agent_rounded, color: Colors.white, size: 48),
+                  const Icon(Icons.support_agent_rounded,
+                      color: Colors.white, size: 48),
                   const SizedBox(height: 16),
                   Text(
                     "How can we help you?",
                     style: GoogleFonts.poppins(
                       color: Colors.white,
-                       fontSize: 20,
+                      fontSize: 20,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -53,7 +56,8 @@ class SupportScreen extends StatelessWidget {
                   Text(
                     "Our support team is available 24/7 to assist you with your travels.",
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(color: Colors.white.withOpacity(0.8), fontSize: 13),
+                    style: GoogleFonts.inter(
+                        color: Colors.white.withOpacity(0.8), fontSize: 13),
                   ),
                 ],
               ),
@@ -80,50 +84,54 @@ class SupportScreen extends StatelessWidget {
             const SizedBox(height: 32),
             Row(
               children: [
-                Text("Popular FAQs", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text("Popular FAQs",
+                    style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w700, fontSize: 16)),
                 const Spacer(),
                 TextButton(onPressed: () {}, child: const Text("See all")),
               ],
             ),
             const SizedBox(height: 12),
-            _buildFaqItem(
-              "How do I book a seat?",
-              "Select your route in the home screen, choose an AC bus with seat plan enabled, and select your preferred seat before completing the booking."
-            ),
-            _buildFaqItem(
-              "Can I cancel my journey?",
-              "Yes, journeys can be cancelled up to 1 hour before departure for a full refund. Visit your travel history to manage cancellations."
-            ),
-            _buildFaqItem(
-              "How does live tracking work?",
-              "Our buses are equipped with GPS tracking. Once a trip is active, you can see the bus location in real-time on your map along with estimated arrival times."
-            ),
+            _buildFaqItem("How do I book a seat?",
+                "Select your route in the home screen, choose an AC bus with seat plan enabled, and select your preferred seat before completing the booking."),
+            _buildFaqItem("Can I cancel my journey?",
+                "Yes, journeys can be cancelled up to 1 hour before departure for a full refund. Visit your travel history to manage cancellations."),
+            _buildFaqItem("How does live tracking work?",
+                "Our buses are equipped with GPS tracking. Once a trip is active, you can see the bus location in real-time on your map along with estimated arrival times."),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildContactOption(String title, String subtitle, IconData icon, {required VoidCallback onTap}) {
+  Widget _buildContactOption(String title, String subtitle, IconData icon,
+      {required VoidCallback onTap}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: bgWhite,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: ListTile(
         onTap: onTap,
         leading: Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: surfaceBlue, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+              color: surfaceBlue, borderRadius: BorderRadius.circular(12)),
           child: Icon(icon, color: primaryBlue, size: 22),
         ),
-        title: Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: textDark)),
-        subtitle: Text(subtitle, style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: textMuted),
+        title: Text(title,
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: textDark)),
+        subtitle: Text(subtitle,
+            style: GoogleFonts.inter(fontSize: 13, color: textMuted)),
+        trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
       ),
     );
   }
@@ -137,11 +145,15 @@ class SupportScreen extends StatelessWidget {
         border: Border.all(color: surfaceBlue),
       ),
       child: ExpansionTile(
-        title: Text(question, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14, color: textDark)),
+        title: Text(question,
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600, fontSize: 14, color: textDark)),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedAlignment: Alignment.topLeft,
         children: [
-          Text(answer, style: GoogleFonts.inter(fontSize: 13, color: textMuted, height: 1.5)),
+          Text(answer,
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: textMuted, height: 1.5)),
         ],
       ),
     );

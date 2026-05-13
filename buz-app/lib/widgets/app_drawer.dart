@@ -88,13 +88,22 @@ class _AppDrawerState extends State<AppDrawer> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildDrawerItem(Icons.person_outline_rounded, "My Profile", () => Navigator.pushReplacementNamed(context, '/profile')),
-                _buildDrawerItem(Icons.history_rounded, "Travel History", () => Navigator.pushReplacementNamed(context, '/history')),
-                _buildDrawerItem(Icons.payment_rounded, "Payment Methods", () => Navigator.pushReplacementNamed(context, '/payment-methods')),
-                _buildDrawerItem(Icons.settings_outlined, "Settings", () => Navigator.pushReplacementNamed(context, '/settings')),
-                const Divider(height: 32, thickness: 1, color: surfaceBlue),
-                _buildDrawerItem(Icons.help_outline_rounded, "Help & Support", () => Navigator.pushReplacementNamed(context, '/support')),
-                _buildDrawerItem(Icons.info_outline_rounded, "About BuZ", () {}),
+                _buildDrawerItem(Icons.person_outline_rounded, "My Profile",
+                    () => Navigator.pushReplacementNamed(context, '/profile')),
+                _buildDrawerItem(Icons.history_rounded, "Travel History",
+                    () => Navigator.pushReplacementNamed(context, '/history')),
+                _buildDrawerItem(
+                    Icons.payment_rounded,
+                    "Payment Methods",
+                    () => Navigator.pushReplacementNamed(
+                        context, '/payment-methods')),
+                _buildDrawerItem(Icons.settings_outlined, "Settings",
+                    () => Navigator.pushReplacementNamed(context, '/settings')),
+                Divider(height: 32, thickness: 1, color: surfaceBlue),
+                _buildDrawerItem(Icons.help_outline_rounded, "Help & Support",
+                    () => Navigator.pushReplacementNamed(context, '/support')),
+                _buildDrawerItem(
+                    Icons.info_outline_rounded, "About BuZ", () {}),
               ],
             ),
           ),
@@ -105,11 +114,14 @@ class _AppDrawerState extends State<AppDrawer> {
             child: OutlinedButton.icon(
               onPressed: _logout,
               icon: const Icon(Icons.logout_rounded, color: sosRed, size: 20),
-              label: Text("Logout", style: GoogleFonts.poppins(color: sosRed, fontWeight: FontWeight.bold)),
+              label: Text("Logout",
+                  style: GoogleFonts.poppins(
+                      color: sosRed, fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: sosRed, width: 1.5),
                 minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ),

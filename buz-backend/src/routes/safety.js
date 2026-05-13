@@ -65,6 +65,18 @@ router.post('/sos', [
     // Validate that the boarding session belongs to this user and is active
     const boardingSession = await prisma.boardingSession.findFirst({
       where: { id: boardingSessionId, userId, isActive: true },
+      include: {
+        user: { select: { id: true, name: true, phone: true } },
+        fromStop: { select: { name: true } },
+        toStop: { select: { name: true } },
+        tripSession: {
+          include: {
+            bus: {
+              include: { route: true },
+            },
+          },
+        },
+      },
     });
 
     if (!boardingSession) {
@@ -72,7 +84,7 @@ router.post('/sos', [
     }
 
     // Create SOS event
-    await prisma.sosEvent.create({
+    const sosEvent = await prisma.sosEvent.create({
       data: {
         boardingSessionId,
         latitude,
@@ -80,10 +92,34 @@ router.post('/sos', [
       },
     });
 
-    // In a real application, this would also trigger external APIs (SMS, Police, Admin Dashboard WebSocket)
+    const alertPayload = {
+      id: sosEvent.id,
+      boardingSessionId,
+      triggeredAt: sosEvent.triggeredAt,
+      latitude,
+      longitude,
+      passenger: boardingSession.user,
+      tripSessionId: boardingSession.tripSessionId,
+      busPlate: boardingSession.tripSession.bus.plateNumber,
+      routeName: boardingSession.tripSession.bus.route.name,
+      routeNumber: boardingSession.tripSession.bus.route.routeNumber,
+      fromStopName: boardingSession.fromStop.name,
+      toStopName: boardingSession.toStop.name,
+    };
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin-alerts').emit('sos_alert', alertPayload);
+    }
+
+    // External integrations such as SMS or emergency services can hook in here.
     console.log(`🚨 SOS Triggered by user ${userId} at lat ${latitude}, lng ${longitude}`);
 
-    res.status(201).json({ logged: true, message: 'SOS received. Stay safe.' });
+    res.status(201).json({
+      logged: true,
+      message: 'SOS received. Stay safe.',
+      alert: alertPayload,
+    });
   } catch (err) {
     console.error('[POST /api/safety/sos]', err.message);
     res.status(500).json({ error: 'Internal server error' });

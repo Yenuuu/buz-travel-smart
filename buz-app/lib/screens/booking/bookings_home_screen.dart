@@ -126,7 +126,7 @@ class _BookingsHomeScreenState extends State<BookingsHomeScreen> {
                 color: textDark, fontWeight: FontWeight.w600)),
         backgroundColor: bgWhite,
         elevation: 0,
-        iconTheme: const IconThemeData(color: textDark),
+        iconTheme: IconThemeData(color: textDark),
         centerTitle: true,
       ),
       body: CustomScrollView(

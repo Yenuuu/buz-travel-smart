@@ -396,7 +396,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     radius: 10,
                     backgroundColor: surfaceBlue,
                     child: Text(s['sequence'].toString(),
-                        style: const TextStyle(fontSize: 10, color: textMuted)),
+                        style: TextStyle(fontSize: 10, color: textMuted)),
                   ),
                   const SizedBox(width: 10),
                   Text(s['name'], style: GoogleFonts.inter(fontSize: 14)),

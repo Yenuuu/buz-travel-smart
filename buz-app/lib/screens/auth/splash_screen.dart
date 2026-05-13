@@ -24,7 +24,7 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-    _fadeAnim  = CurvedAnimation(parent: _animCtrl, curve: Curves.easeIn);
+    _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeIn);
     _scaleAnim = Tween<double>(begin: 0.80, end: 1.0)
         .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutBack));
     _animCtrl.forward();
@@ -70,9 +70,9 @@ class _SplashScreenState extends State<SplashScreen>
         children: [
           // ── Premium light gradient background ──────────────────────────
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFFFFFFFF), surfaceBlue],
+                colors: [bgWhite, surfaceBlue],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
@@ -109,10 +109,11 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     ),
                     const SizedBox(height: 48),
-                    
+
                     // Gradient "BuZ" text
                     ShaderMask(
-                      shaderCallback: (bounds) => primaryGradient.createShader(bounds),
+                      shaderCallback: (bounds) =>
+                          primaryGradient.createShader(bounds),
                       child: Text(
                         'BuZ',
                         style: GoogleFonts.poppins(
@@ -165,7 +166,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 }
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Animated loading dots

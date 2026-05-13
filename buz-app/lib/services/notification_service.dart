@@ -16,28 +16,33 @@ class NotificationService {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
   FirebaseMessaging? _fcm;
 
   Future<void> initialize() async {
     // 1. Initialize Local Notifications
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    
+
     // Explicitly create the tracking channel for the foreground service
-    const AndroidNotificationChannel trackingChannel = AndroidNotificationChannel(
+    const AndroidNotificationChannel trackingChannel =
+        AndroidNotificationChannel(
       'buz_tracking', // id
       'BuZ Tracking', // name
       description: 'Used for live journey tracking', // description
-      importance: Importance.high, // Increased importance for foreground service reliability
+      importance: Importance
+          .high, // Increased importance for foreground service reliability
     );
 
     // Create the channel on Android
     await _localNotifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(trackingChannel);
-    
-    const InitializationSettings initializationSettings = InitializationSettings(
+
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
       android: initializationSettingsAndroid,
     );
 
@@ -52,12 +57,14 @@ class NotificationService {
     if (Firebase.apps.isNotEmpty) {
       try {
         _fcm = FirebaseMessaging.instance;
-        
-        FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+        FirebaseMessaging.onBackgroundMessage(
+            _firebaseMessagingBackgroundHandler);
 
         // Handle foreground messages
         FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-          debugPrint("Foreground message received: ${message.notification?.body}");
+          debugPrint(
+              "Foreground message received: ${message.notification?.body}");
           if (message.notification != null) {
             showLocalNotification(
               title: message.notification!.title ?? "BuZ Alert",
@@ -69,14 +76,17 @@ class NotificationService {
         debugPrint("Error initializing Firebase Messaging: $e");
       }
     } else {
-      debugPrint("NotificationService: Firebase not initialized. Skipping FCM setup.");
+      debugPrint(
+          "NotificationService: Firebase not initialized. Skipping FCM setup.");
     }
     if (_fcm != null) {
-      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onBackgroundMessage(
+          _firebaseMessagingBackgroundHandler);
 
       // Handle foreground messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint("Foreground message received: ${message.notification?.body}");
+        debugPrint(
+            "Foreground message received: ${message.notification?.body}");
         if (message.notification != null) {
           showLocalNotification(
             title: message.notification!.title ?? "BuZ Alert",

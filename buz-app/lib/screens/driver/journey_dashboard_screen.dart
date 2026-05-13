@@ -7,6 +7,7 @@ import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/backend_client.dart';
 import '../../services/background_tracking_service.dart';
 import '../../constants.dart';
 import '../../widgets/portal_app_bar.dart';
@@ -210,11 +211,14 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     _webSocket?.dispose();
     await _webPositionStream?.cancel();
 
-    _webSocket = IO.io(SOCKET_URL, <String, dynamic>{
-      'transports': ['websocket'],
-      'autoConnect': false,
-      'reconnection': true,
-    });
+    _webSocket = IO.io(
+      BackendClient.lastSuccessfulBaseUrl ?? SOCKET_URL,
+      <String, dynamic>{
+        'transports': ['websocket'],
+        'autoConnect': false,
+        'reconnection': true,
+      },
+    );
 
     _webSocket!.onConnect((_) {
       _webSocket!.emit('join-trip', {'tripSessionId': _tripSessionId});
@@ -719,7 +723,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.event_seat_outlined, size: 42, color: textLight),
+          Icon(Icons.event_seat_outlined, size: 42, color: textLight),
           const SizedBox(height: 12),
           Text(
             message,

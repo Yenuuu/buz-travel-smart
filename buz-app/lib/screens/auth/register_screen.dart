@@ -11,14 +11,14 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController     = TextEditingController();
-  final _emailController    = TextEditingController();
-  final _phoneController    = TextEditingController();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authService        = AuthService();
+  final _authService = AuthService();
 
   String _selectedRole = 'PASSENGER';
-  bool _isLoading  = false;
+  bool _isLoading = false;
   bool _obscurePass = true;
 
   @override
@@ -117,8 +117,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  _buildRoleCard('Passenger', 'PASSENGER',
-                      Icons.person_rounded),
+                  _buildRoleCard(
+                      'Passenger', 'PASSENGER', Icons.person_rounded),
                   const SizedBox(width: 12),
                   _buildRoleCard('Bus Owner', 'BUS_OWNER',
                       Icons.directions_bus_filled_rounded),
@@ -152,7 +152,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       prefixIcon: Icons.person_outline_rounded,
                     ),
                     const SizedBox(height: 18),
-
                     _fieldLabel('EMAIL ADDRESS'),
                     const SizedBox(height: 8),
                     _buildTextField(
@@ -162,7 +161,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.emailAddress,
                     ),
                     const SizedBox(height: 18),
-
                     _fieldLabel('PHONE NUMBER'),
                     const SizedBox(height: 8),
                     _buildTextField(
@@ -172,7 +170,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.phone,
                     ),
                     const SizedBox(height: 18),
-
                     _fieldLabel('PASSWORD'),
                     const SizedBox(height: 8),
                     _buildTextField(
@@ -192,9 +189,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 28),
-
                     Container(
                       height: 56,
                       width: double.infinity,
@@ -236,8 +231,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text('Already have an account?',
-                      style:
-                          GoogleFonts.inter(color: textMuted, fontSize: 14)),
+                      style: GoogleFonts.inter(color: textMuted, fontSize: 14)),
                   TextButton(
                     onPressed: () =>
                         Navigator.pushReplacementNamed(context, '/login'),
@@ -285,7 +279,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             color: selected ? primaryBlue : bgWhite,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? primaryBlue : Colors.grey.shade200,
+              color: selected ? primaryBlue : surfaceBlue,
               width: 2,
             ),
             boxShadow: [
@@ -300,8 +294,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           child: Column(
             children: [
-              Icon(icon,
-                  color: selected ? Colors.white : textMuted, size: 28),
+              Icon(icon, color: selected ? Colors.white : textMuted, size: 28),
               const SizedBox(height: 8),
               Text(
                 title,

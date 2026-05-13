@@ -24,7 +24,8 @@ class PortalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final AuthService _auth = AuthService();
 
   @override
-  Size get preferredSize => Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +34,13 @@ class PortalAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       centerTitle: true,
       bottom: bottom,
-      leading: Navigator.canPop(context) 
-        ? IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-            onPressed: () => Navigator.pop(context),
-          )
-        : null,
+      leading: Navigator.canPop(context)
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white, size: 20),
+              onPressed: () => Navigator.pop(context),
+            )
+          : null,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -66,7 +68,8 @@ class PortalAppBar extends StatelessWidget implements PreferredSizeWidget {
         ...?actions,
         if (showLogout)
           IconButton(
-            icon: const Icon(Icons.logout_rounded, color: Colors.white, size: 22),
+            icon:
+                const Icon(Icons.logout_rounded, color: Colors.white, size: 22),
             tooltip: 'Logout',
             onPressed: onLogout ?? () => _handleLogout(context),
           ),
@@ -79,8 +82,10 @@ class PortalAppBar extends StatelessWidget implements PreferredSizeWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Logout', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to log out?', style: GoogleFonts.inter()),
+        title: Text('Logout',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Text('Are you sure you want to log out?',
+            style: GoogleFonts.inter()),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -89,7 +94,8 @@ class PortalAppBar extends StatelessWidget implements PreferredSizeWidget {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: sosRed),
-            child: Text('Logout', style: GoogleFonts.inter(color: Colors.white)),
+            child:
+                Text('Logout', style: GoogleFonts.inter(color: Colors.white)),
           ),
         ],
       ),

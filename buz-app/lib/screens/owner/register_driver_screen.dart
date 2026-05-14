@@ -252,7 +252,7 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                      color: primaryBlue.withOpacity(0.25),
+                      color: primaryBlue.withValues(alpha: 0.25),
                       blurRadius: 15,
                       offset: const Offset(0, 8)),
                 ],
@@ -288,9 +288,9 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: primaryBlue.withOpacity(0.08),
+        color: primaryBlue.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: primaryBlue.withOpacity(0.18)),
+        border: Border.all(color: primaryBlue.withValues(alpha: 0.18)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +349,7 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: primaryBlue,
-                    side: BorderSide(color: primaryBlue.withOpacity(0.5)),
+                    side: BorderSide(color: primaryBlue.withValues(alpha: 0.5)),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(
@@ -384,7 +384,7 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                    color: successGreen.withOpacity(0.1),
+                    color: successGreen.withValues(alpha: 0.1),
                     shape: BoxShape.circle),
                 child: const Icon(Icons.verified_user_rounded,
                     color: successGreen, size: 80),
@@ -410,7 +410,11 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/owner-home',
+                    (route) => false,
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,

@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { body, query, validationResult } = require('express-validator');
 const prisma = require('../utils/prisma');
 const { verifyToken, requireRole } = require('../middleware/auth');
@@ -319,6 +320,7 @@ router.post('/reserve', [
       });
     }
 
+    const bookingGroupId = crypto.randomUUID();
     const bookings = await prisma.$transaction(async (tx) => {
       const stillReserved = await tx.seatBooking.findMany({
         where: {
@@ -352,6 +354,7 @@ router.post('/reserve', [
             timeSlot,
             fromStopId,
             toStopId,
+            bookingGroupId,
             paymentStatus: 'PENDING',
           },
         }));
@@ -362,6 +365,7 @@ router.post('/reserve', [
     res.status(201).json({
       bookingId: bookings[0].id,
       bookingIds: bookings.map((booking) => booking.id),
+      bookingGroupId,
       ticketCount: bookings.length,
       seatNumbers: bookings.map((booking) => booking.seatNumber),
     });

@@ -37,7 +37,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         final now = DateTime.now();
         final startOfToday = DateTime(now.year, now.month, now.day);
 
-        final List<dynamic> bookings = results is List ? results : [];
+        final List<dynamic> bookings =
+            results is List ? _groupBookings(results) : [];
         final upcoming = [];
         final past = [];
 
@@ -71,6 +72,104 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     if (mounted) {
       _fetchBookings();
     }
+  }
+
+  List<Map<String, dynamic>> _groupBookings(List<dynamic> bookings) {
+    final grouped = <String, Map<String, dynamic>>{};
+
+    for (final item in bookings) {
+      if (item is! Map) continue;
+      final booking = Map<String, dynamic>.from(item);
+      final key = _bookingGroupKey(booking);
+      final seatNumber = booking['seatNumber']?.toString();
+
+      final existing = grouped[key];
+      if (existing == null) {
+        grouped[key] = {
+          ...booking,
+          'bookingIds': [booking['id']],
+          'seatNumbers': [
+            if (seatNumber != null && seatNumber.trim().isNotEmpty) seatNumber,
+          ],
+          'ticketCount': 1,
+        };
+        continue;
+      }
+
+      final bookingIds = existing['bookingIds'];
+      if (bookingIds is List) {
+        bookingIds.add(booking['id']);
+      }
+
+      final seatNumbers = existing['seatNumbers'];
+      if (seatNumbers is List) {
+        if (seatNumber != null &&
+            seatNumber.trim().isNotEmpty &&
+            !seatNumbers.contains(seatNumber)) {
+          seatNumbers.add(seatNumber);
+          seatNumbers.sort(_compareSeatNumbers);
+        }
+        existing['ticketCount'] = seatNumbers.length;
+      } else {
+        existing['ticketCount'] = (existing['ticketCount'] as int? ?? 1) + 1;
+      }
+    }
+
+    final values = grouped.values.toList();
+    values.sort((a, b) {
+      final aDate = DateTime.tryParse(a['travelDate']?.toString() ?? '');
+      final bDate = DateTime.tryParse(b['travelDate']?.toString() ?? '');
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return bDate.compareTo(aDate);
+    });
+    return values;
+  }
+
+  String _bookingGroupKey(Map<String, dynamic> booking) {
+    final groupId = booking['bookingGroupId']?.toString().trim();
+    if (groupId != null && groupId.isNotEmpty) {
+      return 'group:$groupId';
+    }
+
+    final createdAt = DateTime.tryParse(booking['createdAt']?.toString() ?? '');
+    final createdBucket = createdAt == null
+        ? booking['id']?.toString() ?? ''
+        : DateTime(
+            createdAt.year,
+            createdAt.month,
+            createdAt.day,
+            createdAt.hour,
+            createdAt.minute,
+            (createdAt.second ~/ 10) * 10,
+          ).toIso8601String();
+
+    return [
+      'legacy',
+      booking['busId']?.toString() ?? booking['bus']?['id']?.toString() ?? '',
+      booking['travelDate']?.toString() ?? '',
+      booking['timeSlot']?.toString() ?? '',
+      booking['fromStopId']?.toString() ?? '',
+      booking['toStopId']?.toString() ?? '',
+      createdBucket,
+    ].join('|');
+  }
+
+  int _compareSeatNumbers(dynamic a, dynamic b) {
+    final left = a.toString();
+    final right = b.toString();
+    final leftMatch = RegExp(r'^(\d+)(.*)$').firstMatch(left);
+    final rightMatch = RegExp(r'^(\d+)(.*)$').firstMatch(right);
+
+    if (leftMatch != null && rightMatch != null) {
+      final leftNumber = int.tryParse(leftMatch.group(1) ?? '') ?? 0;
+      final rightNumber = int.tryParse(rightMatch.group(1) ?? '') ?? 0;
+      if (leftNumber != rightNumber) return leftNumber.compareTo(rightNumber);
+      return (leftMatch.group(2) ?? '').compareTo(rightMatch.group(2) ?? '');
+    }
+
+    return left.compareTo(right);
   }
 
   @override
@@ -230,6 +329,19 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final dateStr = tDate != null
         ? DateFormat('EEE, d MMM yyyy').format(tDate)
         : 'Unknown Date';
+    final seatNumbers = (booking['seatNumbers'] is List
+            ? booking['seatNumbers'] as List
+            : [booking['seatNumber']])
+        .where((seat) => seat != null && seat.toString().trim().isNotEmpty)
+        .map((seat) => seat.toString())
+        .toList()
+      ..sort(_compareSeatNumbers);
+    final ticketCount =
+        int.tryParse(booking['ticketCount']?.toString() ?? '') ??
+            seatNumbers.length;
+    final seatsText = seatNumbers.isEmpty ? '-' : seatNumbers.join(', ');
+    final fromStopName = booking['fromStop']?['name']?.toString() ?? 'Unknown';
+    final toStopName = booking['toStop']?['name']?.toString() ?? 'Unknown';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -313,11 +425,11 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Seat',
+                    Text('Tickets',
                         style:
                             GoogleFonts.inter(fontSize: 12, color: textMuted)),
                     const SizedBox(height: 2),
-                    Text(booking['seatNumber'] ?? '',
+                    Text('$ticketCount',
                         style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -327,12 +439,39 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: surfaceBlue.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: RichText(
+              text: TextSpan(
+                style: GoogleFonts.inter(fontSize: 13, color: textMuted),
+                children: [
+                  TextSpan(
+                    text: ticketCount == 1 ? 'Seat: ' : 'Seats: ',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(
+                    text: seatsText,
+                    style: TextStyle(
+                      color: isUpcoming ? textDark : textMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                  child: Text(booking['fromStop']['name'],
+                  child: Text(fromStopName,
                       style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
@@ -343,7 +482,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                     size: 14, color: Colors.grey),
               ),
               Expanded(
-                  child: Text(booking['toStop']['name'],
+                  child: Text(toStopName,
                       style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,

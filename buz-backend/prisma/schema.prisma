@@ -233,23 +233,25 @@ model BoardingSession {
 // ─────────────────────────────────────────────
 
 model SeatBooking {
-  id            String            @id @default(uuid())
-  userId        String
-  user          User              @relation(fields: [userId], references: [id])
-  busId         String
-  bus           Bus               @relation(fields: [busId], references: [id])
-  seatNumber    String
-  travelDate    DateTime
-  timeSlot      String
-  fromStopId    String
-  fromStop      Stop              @relation("SeatBookingFrom", fields: [fromStopId], references: [id])
-  toStopId      String
-  toStop        Stop              @relation("SeatBookingTo", fields: [toStopId], references: [id])
-  paymentStatus SeatPaymentStatus @default(PENDING)
-  checkedInAt   DateTime?
-  createdAt     DateTime          @default(now())
+  id             String            @id @default(uuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  busId          String
+  bus            Bus               @relation(fields: [busId], references: [id])
+  seatNumber     String
+  travelDate     DateTime
+  timeSlot       String
+  fromStopId     String
+  fromStop       Stop              @relation("SeatBookingFrom", fields: [fromStopId], references: [id])
+  toStopId       String
+  toStop         Stop              @relation("SeatBookingTo", fields: [toStopId], references: [id])
+  bookingGroupId String?
+  paymentStatus  SeatPaymentStatus @default(PENDING)
+  checkedInAt    DateTime?
+  createdAt      DateTime          @default(now())
 
   @@unique([busId, seatNumber, travelDate, timeSlot])
+  @@index([bookingGroupId])
 }
 
 // ─────────────────────────────────────────────

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -8,8 +10,10 @@ class BackendClient {
   static String? lastSuccessfulBaseUrl;
 
   static Future<http.Response> send(
-    Future<http.Response> Function(String baseUrl) request,
-  ) async {
+    Future<http.Response> Function(String baseUrl) request, {
+    Duration timeout = _timeout,
+    bool retryOnTimeout = true,
+  }) async {
     Object? lastError;
     final preferredUrls = <String>[
       if (lastSuccessfulBaseUrl != null) lastSuccessfulBaseUrl!,
@@ -18,10 +22,14 @@ class BackendClient {
 
     for (final baseUrl in preferredUrls.toSet()) {
       try {
-        final response = await request(baseUrl).timeout(_timeout);
+        final response = await request(baseUrl).timeout(timeout);
         lastSuccessfulBaseUrl = baseUrl;
         debugPrint('Backend base used: $baseUrl');
         return response;
+      } on TimeoutException catch (error) {
+        lastError = error;
+        debugPrint('Backend base timed out [$baseUrl]: $error');
+        if (!retryOnTimeout) rethrow;
       } catch (error) {
         lastError = error;
         debugPrint('Backend base failed [$baseUrl]: $error');

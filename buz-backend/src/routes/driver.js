@@ -33,6 +33,32 @@ function normalizeSeatPlan(plan) {
     .map((seat) => seat.trim());
 }
 
+function normalizeSeatPlanRows(plan) {
+  const seats = Array.isArray(plan) ? plan : plan?.seats;
+  if (!Array.isArray(seats)) return [];
+
+  const rows = seats.every((row) => Array.isArray(row)) ? seats : [seats];
+  return rows
+    .map((row) =>
+      row.map((seat) => {
+        if (typeof seat === 'string') return seat.trim();
+        if (seat && typeof seat === 'object') {
+          return (
+            seat.label ??
+            seat.seatNumber ??
+            seat.number ??
+            seat.name ??
+            ''
+          )
+            .toString()
+            .trim();
+        }
+        return '';
+      }),
+    )
+    .filter((row) => row.some((seat) => seat.length > 0));
+}
+
 function dayRange(date) {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
@@ -291,12 +317,16 @@ router.get('/trips/:tripId/bookings', [
     });
 
     let seatLayout = [];
+    let seatLayoutRows = [];
     try {
       if (trip.bus.seatPlanJson) {
-        seatLayout = normalizeSeatPlan(JSON.parse(trip.bus.seatPlanJson));
+        const parsedSeatPlan = JSON.parse(trip.bus.seatPlanJson);
+        seatLayout = normalizeSeatPlan(parsedSeatPlan);
+        seatLayoutRows = normalizeSeatPlanRows(parsedSeatPlan);
       }
     } catch (_) {
       seatLayout = [];
+      seatLayoutRows = [];
     }
 
     res.json({
@@ -309,6 +339,7 @@ router.get('/trips/:tripId/bookings', [
         startedAt: trip.startedAt,
       },
       seatLayout,
+      seatLayoutRows,
       bookings: bookings.map(formatBooking),
     });
   } catch (error) {

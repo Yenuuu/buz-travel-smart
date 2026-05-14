@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_client.dart';
@@ -37,13 +37,14 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
       TextEditingController();
   List<dynamic> _bookings = [];
   List<String> _seatLayout = [];
+  List<List<String>> _seatLayoutRows = [];
   final Set<String> _checkingInBookingIds = {};
   double _currentSpeed = 0.0;
   Duration _duration = Duration.zero;
   String _trackingStatus = 'idle';
   Timer? _timer;
   StreamSubscription<Position>? _webPositionStream;
-  IO.Socket? _webSocket;
+  io.Socket? _webSocket;
 
   @override
   void initState() {
@@ -211,7 +212,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     _webSocket?.dispose();
     await _webPositionStream?.cancel();
 
-    _webSocket = IO.io(
+    _webSocket = io.io(
       BackendClient.lastSuccessfulBaseUrl ?? SOCKET_URL,
       <String, dynamic>{
         'transports': ['websocket'],
@@ -307,6 +308,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     setState(() {
       _bookings = [];
       _seatLayout = [];
+      _seatLayoutRows = [];
       _bookingError = null;
     });
     Navigator.pushReplacementNamed(context, '/driver-login');
@@ -336,6 +338,10 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         _seatLayout = (response['seatLayout'] as List? ?? [])
             .map((seat) => seat.toString())
             .toList();
+        _seatLayoutRows = _normalizeSeatLayoutRows(
+          response['seatLayoutRows'],
+          fallbackSeats: _seatLayout,
+        );
       });
     } catch (e) {
       if (!mounted) return;
@@ -396,6 +402,33 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
       ].map((value) => value?.toString().toLowerCase() ?? '');
       return values.any((value) => value.contains(query));
     }).toList();
+  }
+
+  List<List<String>> _normalizeSeatLayoutRows(
+    dynamic rawRows, {
+    required List<String> fallbackSeats,
+  }) {
+    if (rawRows is List) {
+      final rows = rawRows
+          .whereType<List>()
+          .map((row) => row.map((seat) => seat?.toString() ?? '').toList())
+          .where((row) => row.any((seat) => seat.trim().isNotEmpty))
+          .toList();
+      if (rows.isNotEmpty) return rows;
+    }
+
+    const fallbackColumns = 4;
+    final rows = <List<String>>[];
+    for (var index = 0; index < fallbackSeats.length; index += fallbackColumns) {
+      rows.add(
+        fallbackSeats
+            .skip(index)
+            .take(fallbackColumns)
+            .map((seat) => seat.toString())
+            .toList(),
+      );
+    }
+    return rows;
   }
 
   String _formatDuration(Duration duration) {
@@ -529,12 +562,21 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
   }
 
   Widget _buildSeatGrid() {
-    if (_seatLayout.isEmpty) return const SizedBox.shrink();
+    if (_seatLayoutRows.isEmpty && _seatLayout.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final bookingsBySeat = {
       for (final booking in _bookings)
         booking['seatNumber']?.toString(): booking,
     };
+    final rows = _seatLayoutRows.isNotEmpty
+        ? _seatLayoutRows
+        : _normalizeSeatLayoutRows(null, fallbackSeats: _seatLayout);
+    final columnCount = rows.fold<int>(
+      0,
+      (max, row) => row.length > max ? row.length : max,
+    );
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -553,43 +595,79 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _seatLayout.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 5,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1.25,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 8.0;
+                  final availableWidth =
+                      constraints.maxWidth - ((columnCount - 1) * gap);
+                  final seatWidth = (availableWidth / columnCount)
+                      .clamp(44.0, 76.0)
+                      .toDouble();
+                  final seatHeight =
+                      (seatWidth * 0.72).clamp(36.0, 54.0).toDouble();
+
+                  return Column(
+                    children: rows.map((row) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: row == rows.last ? 0 : gap,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(columnCount, (index) {
+                            final seat = index < row.length ? row[index] : '';
+                            final normalizedSeat = seat.trim();
+                            final isSpacer = normalizedSeat.isEmpty;
+                            final booking = bookingsBySeat[normalizedSeat];
+                            final checkedIn =
+                                booking?['checkInStatus'] == 'CHECKED_IN';
+                            final booked = booking != null;
+                            final color = checkedIn
+                                ? successGreen
+                                : booked
+                                    ? primaryBlue
+                                    : surfaceBlue;
+                            final textColor =
+                                booked || checkedIn ? Colors.white : textMuted;
+
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                right: index == columnCount - 1 ? 0 : gap,
+                              ),
+                              child: SizedBox(
+                                width: seatWidth,
+                                height: seatHeight,
+                                child: isSpacer
+                                    ? const SizedBox.shrink()
+                                    : Container(
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: color,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          normalizedSeat,
+                                          style: GoogleFonts.inter(
+                                            color: textColor,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            );
+                          }),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
             ),
-            itemBuilder: (context, index) {
-              final seat = _seatLayout[index];
-              final booking = bookingsBySeat[seat];
-              final checkedIn = booking?['checkInStatus'] == 'CHECKED_IN';
-              final booked = booking != null;
-              final color = checkedIn
-                  ? successGreen
-                  : booked
-                      ? primaryBlue
-                      : surfaceBlue;
-              final textColor = booked || checkedIn ? Colors.white : textMuted;
-              return Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  seat,
-                  style: GoogleFonts.inter(
-                    color: textColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              );
-            },
           ),
         ],
       ),
@@ -609,7 +687,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color:
-              checkedIn ? successGreen.withOpacity(0.35) : Colors.transparent,
+              checkedIn
+                  ? successGreen.withValues(alpha: 0.35)
+                  : Colors.transparent,
         ),
       ),
       child: Column(
@@ -701,7 +781,8 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: (checkedIn ? successGreen : warningAmber).withOpacity(0.12),
+        color:
+            (checkedIn ? successGreen : warningAmber).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -749,6 +830,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
       appBar: PortalAppBar(
         title: "Journey Dashboard",
         onLogout: () async {
+          final navigator = Navigator.of(context);
           if (_isActive) {
             final confirm = await showDialog<bool>(
               context: context,
@@ -771,7 +853,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
             await _endJourney();
           }
           await _auth.logout();
-          if (mounted) Navigator.pushReplacementNamed(context, '/login');
+          if (mounted) navigator.pushReplacementNamed('/login');
         },
       ),
       body: Padding(
@@ -786,7 +868,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: primaryBlue.withOpacity(0.2),
+                    color: primaryBlue.withValues(alpha: 0.2),
                     blurRadius: 15,
                     offset: const Offset(0, 8),
                   ),
@@ -803,12 +885,12 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                   Text(_busInfo!['routeName'],
                       style: GoogleFonts.inter(
                           fontSize: 16,
-                          color: Colors.white.withOpacity(0.9),
+                          color: Colors.white.withValues(alpha: 0.9),
                           fontWeight: FontWeight.w500)),
                   const SizedBox(height: 16),
                   Container(
                     height: 1,
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -914,7 +996,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                        color: successGreen.withOpacity(0.3),
+                        color: successGreen.withValues(alpha: 0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 6)),
                   ],
@@ -950,7 +1032,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                        color: sosRed.withOpacity(0.3),
+                        color: sosRed.withValues(alpha: 0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 6)),
                   ],
@@ -987,7 +1069,7 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 10,
               offset: const Offset(0, 4)),
         ],

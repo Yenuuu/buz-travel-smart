@@ -31,6 +31,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    if (_isLoading) return;
+
     if (_nameController.text.isEmpty ||
         _emailController.text.isEmpty ||
         _phoneController.text.isEmpty ||
@@ -42,7 +44,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      await _authService.register(
+      final result = await _authService.register(
         _nameController.text.trim(),
         _emailController.text.trim(),
         _phoneController.text.trim(),
@@ -50,11 +52,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _selectedRole,
       );
       if (!mounted) return;
-      if (_selectedRole == 'PASSENGER') {
-        Navigator.pushReplacementNamed(context, '/passenger-home');
-      } else if (_selectedRole == 'BUS_OWNER') {
-        Navigator.pushReplacementNamed(context, '/owner-home');
-      }
+      Navigator.pushReplacementNamed(context, '/verify-email', arguments: {
+        'email': _emailController.text.trim(),
+        'devOtp': result['devOtp']?.toString(),
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,7 +135,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -285,8 +286,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             boxShadow: [
               BoxShadow(
                 color: selected
-                    ? primaryBlue.withOpacity(0.2)
-                    : Colors.black.withOpacity(0.04),
+                    ? primaryBlue.withValues(alpha: 0.2)
+                    : Colors.black.withValues(alpha: 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),

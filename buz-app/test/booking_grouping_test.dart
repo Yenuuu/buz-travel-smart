@@ -52,4 +52,23 @@ void main() {
     expect(grouped.single['ticketCount'], 2);
     expect(grouped.single['seatNumbers'], ['1A', '1B']);
   });
+
+  test('uses backend calendar date before timezone-sensitive timestamp', () {
+    final date = bookingCalendarDate({
+      'travelDate': '2026-05-13T18:30:00.000Z',
+      'travelDateOnly': '2026-05-14',
+    });
+
+    expect(date, DateTime(2026, 5, 14));
+  });
+
+  test('combines booking calendar date and time slot', () {
+    final startTime = bookingStartDateTime({
+      'travelDateOnly': '2026-05-14',
+      'timeSlot': '14:00',
+    });
+
+    expect(startTime, DateTime(2026, 5, 14, 14));
+    expect(startTime!.isBefore(DateTime(2026, 5, 14, 22, 20)), isTrue);
+  });
 }

@@ -33,7 +33,17 @@ class _AppDrawerState extends State<AppDrawer> {
 
   void _logout() async {
     await _auth.logout();
-    if (mounted) Navigator.pushReplacementNamed(context, '/login');
+    if (mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    }
+  }
+
+  void _openPassengerPage(String routeName) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      navigator.pushNamed(routeName);
+    });
   }
 
   @override
@@ -75,7 +85,7 @@ class _AppDrawerState extends State<AppDrawer> {
                 Text(
                   "Verified Passenger",
                   style: GoogleFonts.inter(
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                     fontSize: 12,
                   ),
                 ),
@@ -89,19 +99,18 @@ class _AppDrawerState extends State<AppDrawer> {
               padding: const EdgeInsets.all(16),
               children: [
                 _buildDrawerItem(Icons.person_outline_rounded, "My Profile",
-                    () => Navigator.pushReplacementNamed(context, '/profile')),
+                    () => _openPassengerPage('/profile')),
                 _buildDrawerItem(Icons.history_rounded, "Travel History",
-                    () => Navigator.pushReplacementNamed(context, '/history')),
+                    () => _openPassengerPage('/history')),
                 _buildDrawerItem(
                     Icons.payment_rounded,
                     "Payment Methods",
-                    () => Navigator.pushReplacementNamed(
-                        context, '/payment-methods')),
+                    () => _openPassengerPage('/payment-methods')),
                 _buildDrawerItem(Icons.settings_outlined, "Settings",
-                    () => Navigator.pushReplacementNamed(context, '/settings')),
+                    () => _openPassengerPage('/settings')),
                 Divider(height: 32, thickness: 1, color: surfaceBlue),
                 _buildDrawerItem(Icons.help_outline_rounded, "Help & Support",
-                    () => Navigator.pushReplacementNamed(context, '/support')),
+                    () => _openPassengerPage('/support')),
                 _buildDrawerItem(
                     Icons.info_outline_rounded, "About BuZ", () {}),
               ],
@@ -133,7 +142,7 @@ class _AppDrawerState extends State<AppDrawer> {
 
   Widget _buildDrawerItem(IconData icon, String title, VoidCallback onTap) {
     return ListTile(
-      leading: Icon(icon, color: textDark.withOpacity(0.7), size: 22),
+      leading: Icon(icon, color: textDark.withValues(alpha: 0.7), size: 22),
       title: Text(
         title,
         style: GoogleFonts.inter(

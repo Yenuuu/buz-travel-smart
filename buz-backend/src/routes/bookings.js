@@ -5,6 +5,7 @@ const prisma = require('../utils/prisma');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const {
   MAX_TICKETS_PER_RESERVATION,
+  formatDateOnly,
   validateBookingDate,
   normalizeRequestedSeats,
   normalizeSeatPlan,
@@ -442,6 +443,7 @@ router.get('/my-bookings', async (req, res) => {
 
         return {
           ...b,
+          travelDateOnly: formatDateOnly(b.travelDate),
           fromStop: { name: fromStop?.name || 'Unknown' },
           toStop: { name: toStop?.name || 'Unknown' },
         };

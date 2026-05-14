@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
@@ -54,7 +56,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         setState(() {
           _messages.add({
             'role': 'bot',
-            'text': response['reply'],
+            'text': _cleanBotReply(response['reply']),
             'time': DateTime.now(),
           });
           _isTyping = false;
@@ -89,6 +91,42 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     });
   }
 
+  String _cleanBotReply(dynamic rawReply) {
+    var text = rawReply?.toString() ?? '';
+    text = text.trim();
+
+    if (text.startsWith('```')) {
+      text = text
+          .replaceFirst(RegExp(r'^```(?:json|markdown|md)?\s*'), '')
+          .replaceFirst(RegExp(r'\s*```$'), '')
+          .trim();
+    }
+
+    if ((text.startsWith('{') && text.endsWith('}')) ||
+        (text.startsWith('[') && text.endsWith(']'))) {
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map) {
+          text = (decoded['reply'] ??
+                  decoded['message'] ??
+                  decoded['answer'] ??
+                  decoded['text'] ??
+                  text)
+              .toString();
+        }
+      } catch (_) {
+        // Keep the original text if it was not valid JSON.
+      }
+    }
+
+    return text
+        .replaceAll(RegExp(r'\*\*([^*]+)\*\*'), r'$1')
+        .replaceAll(RegExp(r'__([^_]+)__'), r'$1')
+        .replaceAll(RegExp(r'`([^`]+)`'), r'$1')
+        .replaceAll(RegExp(r'^\s*[-*]\s+', multiLine: true), '- ')
+        .trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -120,7 +158,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         color: Colors.white)),
                 Text('Online Help',
                     style: GoogleFonts.inter(
-                        fontSize: 11, color: Colors.white.withOpacity(0.8))),
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.8))),
               ],
             ),
           ],
@@ -143,7 +182,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           // ── App Bar Extension / Lang Chip ────────────────────────────────
           Container(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            color: primaryBlue.withOpacity(0.05),
+            color: primaryBlue.withValues(alpha: 0.05),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -216,7 +255,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           ),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 4,
                 offset: const Offset(0, 2)),
           ],
@@ -254,7 +293,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         color: bgWhite,
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, -5))
         ],

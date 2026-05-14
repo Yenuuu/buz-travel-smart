@@ -55,13 +55,14 @@ enum SeatPaymentStatus {
 // ─────────────────────────────────────────────
 
 model User {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
-  phone        String
-  passwordHash String
-  role         Role     @default(PASSENGER)
-  createdAt    DateTime @default(now())
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  phone         String
+  passwordHash  String
+  role          Role     @default(PASSENGER)
+  emailVerified Boolean  @default(true)
+  createdAt     DateTime @default(now())
 
   // Relations
   ownedBuses       Bus[]             @relation("BusOwner")
@@ -69,6 +70,23 @@ model User {
   boardingSessions BoardingSession[]
   seatBookings     SeatBooking[]
   journeyHistories JourneyHistory[]
+  otpCodes         OtpCode[]
+}
+
+model OtpCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  email     String
+  purpose   String
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose, usedAt, expiresAt])
+  @@index([email, purpose])
 }
 
 // ─────────────────────────────────────────────

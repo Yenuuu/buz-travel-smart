@@ -33,66 +33,27 @@ class _LoginScreenState extends State<LoginScreen> {
   void _forgotPassword() {
     // Only available for User modes
     if (_authMode == AuthMode.device) return;
-
-    final resetEmailController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reset Password',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Enter your email or phone to receive a reset link.',
-                style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: resetEmailController,
-              decoration: InputDecoration(
-                hintText: 'email@example.com',
-                prefixIcon: const Icon(Icons.email_outlined, size: 20),
-                filled: true,
-                fillColor: surfaceBlue,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none),
-              ),
-            ),
-          ],
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your account email first.'),
+          backgroundColor: warningAmber,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: GoogleFonts.inter(color: textMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (resetEmailController.text.isEmpty) return;
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                      'Password reset link sent! Please check your inbox.'),
-                  backgroundColor: primaryBlue,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: primaryBlue),
-            child: Text('Send Link',
-                style: GoogleFonts.inter(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
+      );
+      return;
+    }
+    Navigator.pushNamed(context, '/forgot-password', arguments: {
+      'email': email,
+    });
   }
 
   Future<void> _handleLogin() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       String errorMsg = 'Please fill all fields';
-      if (_authMode == AuthMode.device)
+      if (_authMode == AuthMode.device) {
         errorMsg = 'Please enter Bus ID and Password';
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(errorMsg)),
@@ -110,6 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _executeUserLogin() async {
+    final navigator = Navigator.of(context);
     try {
       await _authService.login(
         _emailController.text.trim(),
@@ -119,16 +81,22 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = await _authService.getCurrentUser();
       if (user != null) {
         final role = user['role'];
+        String route = '/login';
         if (role == 'PASSENGER') {
-          Navigator.pushReplacementNamed(context, '/passenger-home');
+          route = '/passenger-home';
         } else if (role == 'BUS_OWNER') {
-          Navigator.pushReplacementNamed(context, '/owner-home');
+          route = '/owner-home';
         } else if (role == 'ADMIN') {
-          Navigator.pushReplacementNamed(context, '/admin-home');
-        } else {
-          Navigator.pushReplacementNamed(context, '/login');
+          route = '/admin-home';
         }
+        navigator.pushReplacementNamed(route);
       }
+    } on EmailVerificationRequiredException catch (e) {
+      if (!mounted) return;
+      navigator.pushNamed('/verify-email', arguments: {
+        'email': e.email.isNotEmpty ? e.email : _emailController.text.trim(),
+        'devOtp': e.devOtp,
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -231,7 +199,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
+                      color: Colors.black.withValues(alpha: 0.04),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
@@ -249,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                         _authMode == AuthMode.device
                             ? 'BUS PLATE NUMBER'
-                            : 'EMAIL OR PHONE',
+                            : 'EMAIL',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -262,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       hint: _authMode == AuthMode.device
                           ? 'e.g. NB-1234'
                           : (_authMode == AuthMode.passenger
-                              ? 'Enter your email or phone'
+                              ? 'Enter your email'
                               : 'admin@buz.lk'),
                       prefixIcon: _authMode == AuthMode.device
                           ? Icons.directions_bus_filled_outlined
@@ -330,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: primaryBlue.withOpacity(0.2),
+                            color: primaryBlue.withValues(alpha: 0.2),
                             blurRadius: 12,
                             offset: const Offset(0, 6),
                           ),
@@ -449,7 +417,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
+                        color: Colors.black.withValues(alpha: 0.08),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),

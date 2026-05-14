@@ -1,5 +1,45 @@
 const MAX_TICKETS_PER_RESERVATION = 5;
 const BOOKING_WINDOW_DAYS = 3;
+const BOOKING_TIME_ZONE = 'Asia/Colombo';
+
+function parseCalendarDate(date) {
+  const match = String(date ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsedDate = new Date(year, month - 1, day);
+
+  if (
+    parsedDate.getFullYear() !== year ||
+    parsedDate.getMonth() !== month - 1 ||
+    parsedDate.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return parsedDate;
+}
+
+function formatDateOnly(date, timeZone = BOOKING_TIME_ZONE) {
+  const parsedDate = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(parsedDate.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(parsedDate);
+  const values = Object.fromEntries(
+    parts
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 function bookingWindow(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -10,7 +50,15 @@ function bookingWindow(now = new Date()) {
 }
 
 function dateRangeForBooking(date) {
-  const parsedDate = new Date(date);
+  const parsedDate = parseCalendarDate(date);
+  if (!parsedDate) {
+    return {
+      parsedDate: new Date(Number.NaN),
+      startOfDay: new Date(Number.NaN),
+      endOfDay: new Date(Number.NaN),
+    };
+  }
+
   const startOfDay = new Date(parsedDate);
   startOfDay.setHours(0, 0, 0, 0);
   const endOfDay = new Date(parsedDate);
@@ -80,8 +128,11 @@ function calculateFare(fareRecord, busType) {
 module.exports = {
   MAX_TICKETS_PER_RESERVATION,
   BOOKING_WINDOW_DAYS,
+  BOOKING_TIME_ZONE,
   bookingWindow,
   dateRangeForBooking,
+  formatDateOnly,
+  parseCalendarDate,
   validateBookingDate,
   normalizeRequestedSeats,
   normalizeSeatPlan,

@@ -3,8 +3,10 @@ const test = require('node:test');
 
 const {
   calculateFare,
+  formatDateOnly,
   normalizeRequestedSeats,
   normalizeSeatPlan,
+  parseCalendarDate,
   validateBookingDate,
   validateTicketSelection,
 } = require('../../src/utils/bookingRules');
@@ -45,6 +47,18 @@ test('booking date accepts today through 3 days ahead only', () => {
   assert.equal(
     validateBookingDate('not-a-date', fixedNow).error,
     'Valid booking date is required',
+  );
+});
+
+test('booking dates stay as Sri Lanka calendar dates', () => {
+  const parsed = parseCalendarDate('2026-05-14T00:00:00.000');
+  assert.equal(parsed.getFullYear(), 2026);
+  assert.equal(parsed.getMonth(), 4);
+  assert.equal(parsed.getDate(), 14);
+
+  assert.equal(
+    formatDateOnly(new Date('2026-05-13T18:30:00.000Z')),
+    '2026-05-14',
   );
 });
 

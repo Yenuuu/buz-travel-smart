@@ -36,7 +36,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       final results = await _api.get('/api/bookings/my-bookings');
       if (mounted) {
         final now = DateTime.now();
-        final startOfToday = DateTime(now.year, now.month, now.day);
 
         final List<dynamic> bookings =
             results is List ? groupPassengerBookings(results) : [];
@@ -44,8 +43,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         final past = [];
 
         for (var b in bookings) {
-          final tDate = DateTime.tryParse(b['travelDate'] ?? '');
-          if (tDate != null && !tDate.isBefore(startOfToday)) {
+          final startTime = b is Map ? bookingStartDateTime(b) : null;
+          if (startTime != null && startTime.isAfter(now)) {
             upcoming.add(b);
           } else {
             past.add(b);
@@ -103,8 +102,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset('assets/images/buz_logo.png', width: 28, height: 28),
-              const SizedBox(width: 8),
               Text('My Bookings',
                   style: GoogleFonts.poppins(
                     fontWeight: FontWeight.w700,
@@ -114,33 +111,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             ],
           ),
           actions: [
-            GestureDetector(
-              onTap: _addBooking,
-              child: Container(
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                height: 36,
-                decoration: BoxDecoration(
-                  color: primaryBlue,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.add_rounded,
-                        color: Colors.white, size: 18),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Add',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
             GestureDetector(
               onTap: _fetchBookings,
               child: Container(
@@ -228,7 +198,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 
   Widget _buildBookingCard(dynamic booking, bool isUpcoming) {
-    final tDate = DateTime.tryParse(booking['travelDate'] ?? '');
+    final tDate = booking is Map ? bookingCalendarDate(booking) : null;
     final dateStr = tDate != null
         ? DateFormat('EEE, d MMM yyyy').format(tDate)
         : 'Unknown Date';

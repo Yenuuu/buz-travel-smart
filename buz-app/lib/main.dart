@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/auth/splash_screen.dart';
+import 'screens/auth/email_verification_screen.dart';
+import 'screens/auth/forgot_password_screen.dart';
 import 'screens/passenger/home_screen.dart';
 import 'screens/passenger/bus_results_screen.dart';
 import 'screens/passenger/live_tracking_screen.dart';
@@ -265,6 +267,8 @@ class BuzApp extends StatelessWidget {
             '/splash': (context) => const SplashScreen(),
             '/login': (context) => const LoginScreen(),
             '/register': (context) => const RegisterScreen(),
+            '/verify-email': (context) => const EmailVerificationScreen(),
+            '/forgot-password': (context) => const ForgotPasswordScreen(),
 
             // Passenger
             '/passenger-home': (context) => const PassengerHomeScreen(),

@@ -57,6 +57,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   BitmapDescriptor? _selectedBusIcon;
   BitmapDescriptor? _stopIcon;
   BitmapDescriptor? _terminalStopIcon;
+  BitmapDescriptor? _userIcon;
 
   bool get _isDiscoveryMode => tripSessionId == null;
 
@@ -128,6 +129,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _selectedBusIcon = await _buildBusMarkerIcon(busOrange);
     _stopIcon = await _buildStopMarkerIcon(primaryBlue);
     _terminalStopIcon = await _buildStopMarkerIcon(busOrange);
+    _userIcon = await _buildUserMarkerIcon();
   }
 
   Future<BitmapDescriptor> _buildBusMarkerIcon(Color color) async {
@@ -242,6 +244,68 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       const Offset(size / 2, size / 2),
       5,
       Paint()..color = Colors.white,
+    );
+
+    final image = await recorder.endRecording().toImage(
+          size.round(),
+          size.round(),
+        );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
+  }
+
+  Future<BitmapDescriptor> _buildUserMarkerIcon() async {
+    const size = 92.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.16)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(size / 2, 73),
+        width: 62,
+        height: 18,
+      ),
+      shadowPaint,
+    );
+
+    final markerPaint = Paint()..color = Colors.black;
+    canvas.drawCircle(
+      const Offset(size / 2, 72),
+      18,
+      markerPaint,
+    );
+
+    canvas.drawCircle(const Offset(size / 2, 23), 12, markerPaint);
+
+    final bodyPath = Path()
+      ..moveTo(31, 52)
+      ..cubicTo(31, 38, 37, 34, 42, 34)
+      ..quadraticBezierTo(46, 34, 50, 43)
+      ..quadraticBezierTo(54, 34, 59, 34)
+      ..cubicTo(65, 34, 70, 39, 70, 52)
+      ..lineTo(69, 61)
+      ..cubicTo(69, 66, 66, 68, 62, 68)
+      ..lineTo(58, 68)
+      ..lineTo(58, 78)
+      ..cubicTo(58, 83, 55, 86, 50, 86)
+      ..cubicTo(45, 86, 42, 83, 42, 78)
+      ..lineTo(42, 68)
+      ..lineTo(38, 68)
+      ..cubicTo(34, 68, 31, 66, 31, 61)
+      ..close();
+    canvas.drawPath(bodyPath, markerPaint);
+
+    final legCutPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      const Offset(size / 2, 66),
+      const Offset(size / 2, 84),
+      legCutPaint,
     );
 
     final image = await recorder.endRecording().toImage(
@@ -636,7 +700,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         markerId: const MarkerId('user'),
         position: newLoc,
         infoWindow: const InfoWindow(title: 'You are here'),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueYellow),
+        icon: _userIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+        zIndexInt: 4,
       ));
     });
 
@@ -1898,7 +1964,7 @@ class _FallbackMapPainter extends CustomPainter {
       _drawMarker(
         canvas,
         pointByValue[userLocation!]!,
-        warningAmber,
+        successGreen,
         Icons.person_pin_circle,
         'YOU',
       );

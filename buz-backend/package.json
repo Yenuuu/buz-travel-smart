@@ -12,7 +12,9 @@
     "seed": "node prisma/seed.js",
     "sync:demo-routes": "node scripts/sync-demo-route-100.js",
     "seed:passenger": "node prisma/seed_passenger.js",
-    "test": "npm run check"
+    "test": "npm run check && npm run test:unit && npm run test:integration",
+    "test:unit": "node --test test/unit/*.test.js",
+    "test:integration": "node --test test/integration/*.test.js"
   },
   "keywords": [],
   "author": "",

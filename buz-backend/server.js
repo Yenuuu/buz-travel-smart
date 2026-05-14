@@ -42,7 +42,6 @@ registerTrackingHandlers(io);
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
-startAdbReverseKeeper(PORT.toString());
 
 // ── Global Middleware ─────────────────────────────────────────────────────────
 app.use(helmet());
@@ -53,6 +52,7 @@ app.use(express.json({ limit: '10mb' }));
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
+  skip: () => process.env.NODE_ENV === 'test',
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests, please try again later.' },
@@ -100,6 +100,15 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(PORT, () => {
-  console.log(`🚌 BuZ server running on port ${PORT}`);
-});
+function startServer(port = PORT) {
+  startAdbReverseKeeper(port.toString());
+  return server.listen(port, () => {
+    console.log(`BuZ server running on port ${port}`);
+  });
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, server, startServer };

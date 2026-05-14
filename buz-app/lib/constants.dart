@@ -101,6 +101,14 @@ final List<String> socketUrls = _platformUrls([
 ]);
 final String SOCKET_URL = socketUrls.first;
 
+// BuZ administration contact details used across support and owner/admin notices.
+const String buzAdminName = 'BuZ Administration';
+const String buzAdminLocation = 'Colombo';
+const String buzAdminContactNo = '0725303864';
+const String buzAdminEmail = 'contactus@buz.lk';
+const String buzAdminContactSummary =
+    'BuZ Administration\nLocation: Colombo\nContact No: 0725303864\nEmail: contactus@buz.lk';
+
 // ── Core Brand Colors ────────────────────────────────────────────────────────
 const Color primaryBlue = Color(0xFF2D60FF); // Vivid primary blue
 const Color primaryLightBlue = Color(0xFF53E2FF); // Bright azure blue

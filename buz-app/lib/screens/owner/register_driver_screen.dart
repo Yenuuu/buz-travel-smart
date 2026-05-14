@@ -1,7 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../constants.dart';
 import '../../services/api_service.dart';
 import '../../widgets/portal_app_bar.dart';
@@ -20,41 +23,110 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
   final _pinController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
 
-  File? _nicFile;
-  File? _licenseFile;
+  XFile? _nicFrontFile;
+  XFile? _nicBackFile;
+  XFile? _licenseFrontFile;
+  XFile? _licenseBackFile;
+  final Map<String, Uint8List> _previewBytes = {};
   bool _isLoading = false;
 
-  Future<void> _pickImage(bool isNic) async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nicController.dispose();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage(String field) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 72,
+      );
+      if (image == null) return;
+
+      final bytes = await image.readAsBytes();
+      if (bytes.length > 3 * 1024 * 1024) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Please choose a clear image smaller than 3 MB.'),
+          backgroundColor: sosRed,
+        ));
+        return;
+      }
+
       setState(() {
-        if (isNic)
-          _nicFile = File(image.path);
-        else
-          _licenseFile = File(image.path);
+        _previewBytes[field] = bytes;
+        switch (field) {
+          case 'nicFront':
+            _nicFrontFile = image;
+            break;
+          case 'nicBack':
+            _nicBackFile = image;
+            break;
+          case 'licenseFront':
+            _licenseFrontFile = image;
+            break;
+          case 'licenseBack':
+            _licenseBackFile = image;
+            break;
+        }
       });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:
+            Text('Could not attach that image. Please use JPG, PNG, or WEBP.'),
+        backgroundColor: sosRed,
+      ));
     }
   }
 
+  String _mimeTypeFor(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  Future<String> _toDataUrl(XFile file) async {
+    final bytes = await file.readAsBytes();
+    return 'data:${_mimeTypeFor(file.name)};base64,${base64Encode(bytes)}';
+  }
+
   Future<void> _submit() async {
-    if (_nameController.text.isEmpty ||
-        _nicController.text.isEmpty ||
+    if (_nameController.text.trim().isEmpty ||
+        _nicController.text.trim().isEmpty ||
         _pinController.text.length != 4) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text("Please fill all fields and 4-digit PIN")));
       return;
     }
 
+    if (_nicFrontFile == null ||
+        _nicBackFile == null ||
+        _licenseFrontFile == null ||
+        _licenseBackFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              "Please attach NIC front/back and driver's license front/back images")));
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
-      // In a real app, you'd upload images to S3/Cloudinary first and get URLs.
-      // Here, we simulate by sending dummy URLs.
+      final nicFrontUrl = await _toDataUrl(_nicFrontFile!);
+      final licenseFrontUrl = await _toDataUrl(_licenseFrontFile!);
       final body = {
-        'name': _nameController.text,
-        'nicNumber': _nicController.text,
-        'nicImageUrl': 'https://placeholder.lk/nic.jpg',
-        'licenseImageUrl': 'https://placeholder.lk/license.jpg',
+        'name': _nameController.text.trim(),
+        'nicNumber': _nicController.text.trim(),
+        'nicImageUrl': nicFrontUrl,
+        'nicBackImageUrl': await _toDataUrl(_nicBackFile!),
+        'licenseImageUrl': licenseFrontUrl,
+        'licenseBackImageUrl': await _toDataUrl(_licenseBackFile!),
         'pin': _pinController.text,
       };
 
@@ -114,11 +186,36 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               ),
             ),
-            const SizedBox(height: 24),
-            _buildUploadSection("NIC Photo", _nicFile, () => _pickImage(true)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            _buildInstructionCard(),
+            const SizedBox(height: 20),
             _buildUploadSection(
-                "License Photo", _licenseFile, () => _pickImage(false)),
+              "NIC Front Side",
+              _nicFrontFile,
+              _previewBytes['nicFront'],
+              () => _pickImage('nicFront'),
+            ),
+            const SizedBox(height: 14),
+            _buildUploadSection(
+              "NIC Back Side",
+              _nicBackFile,
+              _previewBytes['nicBack'],
+              () => _pickImage('nicBack'),
+            ),
+            const SizedBox(height: 14),
+            _buildUploadSection(
+              "Driver's License Front Side",
+              _licenseFrontFile,
+              _previewBytes['licenseFront'],
+              () => _pickImage('licenseFront'),
+            ),
+            const SizedBox(height: 14),
+            _buildUploadSection(
+              "Driver's License Back Side",
+              _licenseBackFile,
+              _previewBytes['licenseBack'],
+              () => _pickImage('licenseBack'),
+            ),
             const SizedBox(height: 24),
             TextField(
               controller: _pinController,
@@ -186,44 +283,92 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
     );
   }
 
-  Widget _buildUploadSection(String label, File? file, VoidCallback onTap) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: textDark)),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: onTap,
-                icon: const Icon(Icons.cloud_upload_outlined, size: 20),
-                label: Text(file == null ? "Upload Photo" : "Change Photo",
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: primaryBlue,
-                  side: BorderSide(color: primaryBlue.withOpacity(0.5)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
+  Widget _buildInstructionCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: primaryBlue.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: primaryBlue.withOpacity(0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, color: primaryBlue, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              "Please attach JPG, PNG, or WEBP images. Make sure every image is clear, visible, uncropped, and readable before submitting.",
+              style: GoogleFonts.inter(
+                color: textDark,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
               ),
-            ],
+            ),
           ),
-        ),
-        if (file != null) ...[
-          const SizedBox(width: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.file(file, width: 80, height: 80, fit: BoxFit.cover),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUploadSection(
+      String label, XFile? file, Uint8List? bytes, VoidCallback onTap) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgWhite,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: textDark)),
+                const SizedBox(height: 6),
+                Text(
+                  file == null ? "No image attached yet" : file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 12, color: textMuted),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: onTap,
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 20),
+                  label: Text(file == null ? "Upload Photo" : "Change Photo",
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: primaryBlue,
+                    side: BorderSide(color: primaryBlue.withOpacity(0.5)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ]
-      ],
+          if (bytes != null) ...[
+            const SizedBox(width: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child:
+                  Image.memory(bytes, width: 82, height: 82, fit: BoxFit.cover),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

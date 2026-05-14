@@ -277,10 +277,88 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
     );
   }
 
+  dynamic _decodeJsonValue(dynamic value) {
+    if (value == null) return null;
+    if (value is List) return value;
+    if (value is! String || value.trim().isEmpty) return null;
+    try {
+      return jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<String> _parseTimeSlots(dynamic value) {
+    final decoded = _decodeJsonValue(value);
+    if (decoded is! List) return [];
+    return decoded
+        .map((slot) => slot.toString().trim())
+        .where((slot) => slot.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+  }
+
+  List<List<String>> _parseSeatRows(dynamic value) {
+    final decoded = _decodeJsonValue(value);
+    if (decoded is! List) return [];
+    return decoded
+        .map<List<String>>((row) {
+          if (row is List) {
+            return row
+                .map((seat) => seat.toString().trim())
+                .where((seat) => seat.isNotEmpty)
+                .toList();
+          }
+          final seat = row.toString().trim();
+          return seat.isEmpty ? <String>[] : [seat];
+        })
+        .where((row) => row.isNotEmpty)
+        .toList();
+  }
+
+  String _encodeTimeSlots(List<String> slots) => jsonEncode(slots);
+
+  String _encodeSeatRows(List<List<String>> rows) => jsonEncode(rows);
+
+  bool _isValidTimeSlot(String value) =>
+      RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value);
+
+  Future<String?> _promptForValue({
+    required BuildContext sheetContext,
+    required String title,
+    required String label,
+  }) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: sheetContext,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(labelText: label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showBusEditSheet(dynamic bus) {
     final plateCtrl = TextEditingController(text: bus['plateNumber'] ?? '');
-    final timeSlotsCtrl = TextEditingController(text: bus['timeSlots'] ?? '');
-    final seatPlanCtrl = TextEditingController(text: bus['seatPlanJson'] ?? '');
+    final timeSlotCtrl = TextEditingController();
+    final timeSlots = _parseTimeSlots(bus['timeSlots']);
+    final seatRows = _parseSeatRows(bus['seatPlanJson']);
     String type = bus['type'] ?? 'AC';
     String status = bus['status'] ?? 'PENDING';
     String? routeId = bus['routeId'] ?? bus['route']?['id'];
@@ -339,9 +417,45 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
                 onChanged: (value) =>
                     setSheetState(() => seatBookingEnabled = value),
               ),
-              _field('Time slots JSON', timeSlotsCtrl, lines: 2),
-              const SizedBox(height: 12),
-              _field('Seat plan JSON', seatPlanCtrl, lines: 3),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: seatBookingEnabled
+                    ? Column(
+                        key: const ValueKey('seatBookingEditors'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildTimeSlotEditor(
+                            controller: timeSlotCtrl,
+                            slots: timeSlots,
+                            onAdd: () {
+                              final slot = timeSlotCtrl.text.trim();
+                              if (!_isValidTimeSlot(slot)) {
+                                _showMessage('Use HH:mm format, e.g. 06:00');
+                                return;
+                              }
+                              if (!timeSlots.contains(slot)) {
+                                setSheetState(() {
+                                  timeSlots.add(slot);
+                                  timeSlots.sort();
+                                  timeSlotCtrl.clear();
+                                });
+                              } else {
+                                timeSlotCtrl.clear();
+                              }
+                            },
+                            onRemove: (slot) => setSheetState(
+                                () => timeSlots.removeWhere((s) => s == slot)),
+                          ),
+                          const SizedBox(height: 18),
+                          _buildSeatPlanEditor(
+                            sheetContext: ctx,
+                            rows: seatRows,
+                            refresh: setSheetState,
+                          ),
+                        ],
+                      )
+                    : _bookingDisabledNote(),
+              ),
               const SizedBox(height: 20),
               FilledButton.icon(
                 icon: isSaving
@@ -360,10 +474,14 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
                           _showMessage('Plate number and route are required');
                           return;
                         }
-                        if (!_isValidJsonOrEmpty(timeSlotsCtrl.text, true) ||
-                            !_isValidJsonOrEmpty(seatPlanCtrl.text, false)) {
+                        if (seatBookingEnabled && timeSlots.isEmpty) {
                           _showMessage(
-                              'Please enter valid JSON or leave it empty');
+                              'Add at least one time slot for seat booking');
+                          return;
+                        }
+                        if (seatBookingEnabled && seatRows.isEmpty) {
+                          _showMessage(
+                              'Add at least one seat row for seat booking');
                           return;
                         }
                         setSheetState(() => isSaving = true);
@@ -374,8 +492,12 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
                             'status': status,
                             'routeId': routeId,
                             'seatBookingEnabled': seatBookingEnabled,
-                            'timeSlots': timeSlotsCtrl.text.trim(),
-                            'seatPlanJson': seatPlanCtrl.text.trim(),
+                            'timeSlots': seatBookingEnabled
+                                ? _encodeTimeSlots(timeSlots)
+                                : '',
+                            'seatPlanJson': seatBookingEnabled
+                                ? _encodeSeatRows(seatRows)
+                                : '',
                           });
                           if (!mounted) return;
                           Navigator.pop(ctx);
@@ -394,13 +516,250 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
     );
   }
 
+  Widget _bookingDisabledNote() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: surfaceBlue,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'Enable seat booking to manage departure time slots and the seat plan.',
+        style: GoogleFonts.inter(color: textMuted, fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildTimeSlotEditor({
+    required TextEditingController controller,
+    required List<String> slots,
+    required VoidCallback onAdd,
+    required ValueChanged<String> onRemove,
+  }) {
+    return _editorPanel(
+      title: 'Departure time slots',
+      subtitle: 'Add the times passengers can book. Use 24-hour HH:mm format.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: slots.isEmpty
+                ? [
+                    Text('No time slots added yet.',
+                        style: GoogleFonts.inter(color: textMuted))
+                  ]
+                : slots
+                    .map((slot) => InputChip(
+                          label: Text(slot),
+                          avatar: const Icon(Icons.schedule, size: 16),
+                          onDeleted: () => onRemove(slot),
+                        ))
+                    .toList(),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: 'Add time slot',
+                    hintText: '06:00',
+                    filled: true,
+                    fillColor: bgWhite,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onSubmitted: (_) => onAdd(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSeatPlanEditor({
+    required BuildContext sheetContext,
+    required List<List<String>> rows,
+    required StateSetter refresh,
+  }) {
+    return _editorPanel(
+      title: 'Seat plan',
+      subtitle:
+          'Manage rows visually. Use labels like 1A, 1B, 2A, 2B so passenger seat selection stays clear.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text('No seat rows added yet.',
+                  style: GoogleFonts.inter(color: textMuted)),
+            )
+          else
+            ...rows.asMap().entries.map((entry) {
+              final rowIndex = entry.key;
+              final seats = entry.value;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: bgWhite,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text('Row ${rowIndex + 1}',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w700, color: textDark)),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Add seat to row',
+                          icon: const Icon(Icons.add_circle_outline),
+                          onPressed: () async {
+                            final seat = await _promptForValue(
+                              sheetContext: sheetContext,
+                              title: 'Add Seat',
+                              label: 'Seat label',
+                            );
+                            if (seat == null || seat.isEmpty) return;
+                            final exists =
+                                rows.expand((row) => row).contains(seat);
+                            if (exists) {
+                              _showMessage('Seat $seat already exists');
+                              return;
+                            }
+                            refresh(() => seats.add(seat));
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Remove row',
+                          icon: const Icon(Icons.delete_outline),
+                          color: sosRed,
+                          onPressed: () =>
+                              refresh(() => rows.removeAt(rowIndex)),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: seats
+                          .map((seat) => InputChip(
+                                label: Text(seat),
+                                avatar: const Icon(Icons.event_seat, size: 16),
+                                onDeleted: () =>
+                                    refresh(() => seats.remove(seat)),
+                              ))
+                          .toList(),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: () {
+                  final nextRow = rows.length + 1;
+                  refresh(() {
+                    rows.add([
+                      '${nextRow}A',
+                      '${nextRow}B',
+                      '${nextRow}C',
+                      '${nextRow}D',
+                    ]);
+                  });
+                },
+                icon: const Icon(Icons.table_rows_outlined),
+                label: const Text('Add Row'),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: rows.isEmpty
+                    ? null
+                    : () async {
+                        final seat = await _promptForValue(
+                          sheetContext: sheetContext,
+                          title: 'Add Seat',
+                          label: 'Seat label',
+                        );
+                        if (seat == null || seat.isEmpty) return;
+                        final exists = rows.expand((row) => row).contains(seat);
+                        if (exists) {
+                          _showMessage('Seat $seat already exists');
+                          return;
+                        }
+                        refresh(() => rows.last.add(seat));
+                      },
+                icon: const Icon(Icons.event_seat_outlined),
+                label: const Text('Add Seat'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _editorPanel({
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surfaceBlue,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w800, color: textDark)),
+          const SizedBox(height: 4),
+          Text(subtitle,
+              style: GoogleFonts.inter(
+                  color: textMuted, fontSize: 12.5, height: 1.35)),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+
   void _showDriverEditSheet(dynamic driver) {
     final nameCtrl = TextEditingController(text: driver['name'] ?? '');
     final nicCtrl = TextEditingController(text: driver['nicNumber'] ?? '');
     final nicImageCtrl =
         TextEditingController(text: driver['nicImageUrl'] ?? '');
+    final nicBackImageCtrl =
+        TextEditingController(text: driver['nicBackImageUrl'] ?? '');
     final licenseCtrl =
         TextEditingController(text: driver['licenseImageUrl'] ?? '');
+    final licenseBackCtrl =
+        TextEditingController(text: driver['licenseBackImageUrl'] ?? '');
     String status = driver['status'] ?? 'PENDING';
     bool isSaving = false;
 
@@ -433,7 +792,11 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
                 const SizedBox(height: 12),
                 _field('NIC image URL', nicImageCtrl),
                 const SizedBox(height: 12),
+                _field('NIC back image URL', nicBackImageCtrl),
+                const SizedBox(height: 12),
                 _field('License image URL', licenseCtrl),
+                const SizedBox(height: 12),
+                _field('License back image URL', licenseBackCtrl),
                 const SizedBox(height: 12),
                 _dropdown(
                   label: 'Status',
@@ -470,7 +833,11 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
                                   'name': nameCtrl.text.trim(),
                                   'nicNumber': nicCtrl.text.trim(),
                                   'nicImageUrl': nicImageCtrl.text.trim(),
+                                  'nicBackImageUrl':
+                                      nicBackImageCtrl.text.trim(),
                                   'licenseImageUrl': licenseCtrl.text.trim(),
+                                  'licenseBackImageUrl':
+                                      licenseBackCtrl.text.trim(),
                                   'status': status,
                                 },
                               );
@@ -491,17 +858,6 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
         ),
       ),
     );
-  }
-
-  bool _isValidJsonOrEmpty(String value, bool mustBeList) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return true;
-    try {
-      final parsed = jsonDecode(trimmed);
-      return !mustBeList || parsed is List;
-    } catch (_) {
-      return false;
-    }
   }
 
   Widget _field(

@@ -68,7 +68,7 @@ run(process.execPath, [
     "(async () => {",
     "  await prisma.user.findFirst({ select: { id: true, role: true } });",
     "  await prisma.bus.findFirst({ select: { id: true, type: true, status: true } });",
-    "  await prisma.driver.findFirst({ select: { id: true, status: true } });",
+    "  await prisma.driver.findFirst({ select: { id: true, status: true, nicBackImageUrl: true, licenseBackImageUrl: true } });",
     "  await prisma.seatBooking.findFirst({ select: { id: true, paymentStatus: true, checkedInAt: true } });",
     "  console.log('Prisma runtime schema check passed');",
     "})().catch((error) => {",

@@ -47,7 +47,7 @@ startAdbReverseKeeper(PORT.toString());
 // ── Global Middleware ─────────────────────────────────────────────────────────
 app.use(helmet());
 app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PATCH', 'DELETE'] }));
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 // ── Global Rate Limiter: 100 req / 15 min per IP ─────────────────────────────
 const globalLimiter = rateLimit({

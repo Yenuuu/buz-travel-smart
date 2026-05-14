@@ -57,12 +57,24 @@ router.post('/register-bus', [
 router.post('/register-driver', [
     body('name').notEmpty(),
     body('nicNumber').notEmpty(),
+    body('nicImageUrl').notEmpty().withMessage('NIC front image is required'),
+    body('nicBackImageUrl').notEmpty().withMessage('NIC back image is required'),
+    body('licenseImageUrl').notEmpty().withMessage('License front image is required'),
+    body('licenseBackImageUrl').notEmpty().withMessage('License back image is required'),
     body('pin').isLength({ min: 4, max: 4 }).isNumeric(),
 ], async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
 
-    const { name, nicNumber, nicImageUrl, licenseImageUrl, pin } = req.body;
+    const {
+        name,
+        nicNumber,
+        nicImageUrl,
+        nicBackImageUrl,
+        licenseImageUrl,
+        licenseBackImageUrl,
+        pin,
+    } = req.body;
 
     try {
         const pinHash = await argon2.hash(pin);
@@ -72,7 +84,9 @@ router.post('/register-driver', [
                 name,
                 nicNumber,
                 nicImageUrl,
+                nicBackImageUrl,
                 licenseImageUrl,
+                licenseBackImageUrl,
                 pinHash,
                 status: 'PENDING'
             }

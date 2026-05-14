@@ -88,30 +88,64 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB), // Amber 50
-                  borderRadius: BorderRadius.circular(16),
-                  border:
-                      Border.all(color: const Color(0xFFFEF3C7)) // Amber 100
-                  ),
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFEF3C7)),
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(Icons.info_outline_rounded,
                       color: Color(0xFFD97706), size: 20),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      "For any modifications to approved records, please contact BuZ administration.",
-                      style: GoogleFonts.inter(
-                          color: const Color(0xFF92400E),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "For any modifications to approved records, please contact BuZ Administration.",
+                          style: GoogleFonts.inter(
+                              color: const Color(0xFF92400E),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildAdminContactLine(
+                            Icons.location_on_outlined, buzAdminLocation),
+                        _buildAdminContactLine(
+                            Icons.phone_outlined, buzAdminContactNo),
+                        _buildAdminContactLine(
+                            Icons.alternate_email_rounded, buzAdminEmail),
+                      ],
                     ),
-                  )
+                  ),
                 ],
               ),
             )
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAdminContactLine(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: const Color(0xFF92400E)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.inter(
+                color: const Color(0xFF92400E),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

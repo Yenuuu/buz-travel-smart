@@ -48,7 +48,9 @@ const driverUpdateValidators = [
   body('name').optional().trim().notEmpty(),
   body('nicNumber').optional().trim().notEmpty(),
   body('nicImageUrl').optional().trim(),
+  body('nicBackImageUrl').optional().trim(),
   body('licenseImageUrl').optional().trim(),
+  body('licenseBackImageUrl').optional().trim(),
   body('status').optional().isIn(['PENDING', 'APPROVED', 'REJECTED']),
 ];
 
@@ -599,7 +601,15 @@ router.get('/drivers', async (req, res) => {
 router.patch('/drivers/:id', driverUpdateValidators, async (req, res) => {
   if (handleValidation(req, res)) return;
   const { id } = req.params;
-  const { name, nicNumber, nicImageUrl, licenseImageUrl, status } = req.body;
+  const {
+    name,
+    nicNumber,
+    nicImageUrl,
+    nicBackImageUrl,
+    licenseImageUrl,
+    licenseBackImageUrl,
+    status,
+  } = req.body;
 
   try {
     const driver = await prisma.driver.findUnique({ where: { id } });
@@ -611,7 +621,9 @@ router.patch('/drivers/:id', driverUpdateValidators, async (req, res) => {
         ...(name !== undefined && { name }),
         ...(nicNumber !== undefined && { nicNumber }),
         ...(nicImageUrl !== undefined && { nicImageUrl }),
+        ...(nicBackImageUrl !== undefined && { nicBackImageUrl }),
         ...(licenseImageUrl !== undefined && { licenseImageUrl }),
+        ...(licenseBackImageUrl !== undefined && { licenseBackImageUrl }),
         ...(status !== undefined && { status }),
       },
       include: {

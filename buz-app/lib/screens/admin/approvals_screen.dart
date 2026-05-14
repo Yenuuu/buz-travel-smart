@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
@@ -97,15 +100,18 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
             Text('NIC: ${driver['nicNumber']}',
                 style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
-            Row(
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.95,
               children: [
-                Expanded(
-                    child:
-                        _buildDocPreview('NIC Image', driver['nicImageUrl'])),
-                const SizedBox(width: 16),
-                Expanded(
-                    child: _buildDocPreview(
-                        'License Image', driver['licenseImageUrl'])),
+                _buildDocPreview('NIC Front', driver['nicImageUrl']),
+                _buildDocPreview('NIC Back', driver['nicBackImageUrl']),
+                _buildDocPreview('License Front', driver['licenseImageUrl']),
+                _buildDocPreview('License Back', driver['licenseBackImageUrl']),
               ],
             ),
             const SizedBox(height: 24),
@@ -113,6 +119,27 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
         ),
       ),
     );
+  }
+
+  Uint8List? _dataUrlBytes(String source) {
+    final comma = source.indexOf(',');
+    if (!source.startsWith('data:image') || comma == -1) return null;
+    try {
+      return base64Decode(source.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildDocImage(String source) {
+    final bytes = _dataUrlBytes(source);
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.cover);
+    }
+    return Image.network(source,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            const Center(child: Icon(Icons.broken_image, color: Colors.grey)));
   }
 
   Widget _buildDocPreview(String label, String? url) {
@@ -128,13 +155,10 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.grey.shade300),
           ),
-          child: url != null
+          child: url != null && url.isNotEmpty
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.broken_image, color: Colors.grey))),
+                  child: _buildDocImage(url),
                 )
               : const Center(
                   child: Icon(Icons.description, color: Colors.grey)),

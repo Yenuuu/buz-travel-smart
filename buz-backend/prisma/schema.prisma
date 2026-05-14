@@ -64,10 +64,10 @@ model User {
   createdAt    DateTime @default(now())
 
   // Relations
-  ownedBuses      Bus[]            @relation("BusOwner")
-  ownedDrivers    Driver[]         @relation("DriverOwner")
+  ownedBuses       Bus[]             @relation("BusOwner")
+  ownedDrivers     Driver[]          @relation("DriverOwner")
   boardingSessions BoardingSession[]
-  seatBookings    SeatBooking[]
+  seatBookings     SeatBooking[]
   journeyHistories JourneyHistory[]
 }
 
@@ -81,9 +81,9 @@ model Route {
   name        String
   description String?
 
-  buses  Bus[]
-  stops  Stop[]
-  fares  Fare[]
+  buses Bus[]
+  stops Stop[]
+  fares Fare[]
 }
 
 model Stop {
@@ -95,24 +95,24 @@ model Stop {
   latitude  Float
   longitude Float
 
-  faresFrom      Fare[]           @relation("FareFrom")
-  faresTo        Fare[]           @relation("FareTo")
-  boardingsFrom  BoardingSession[] @relation("BoardingFrom")
-  boardingsTo    BoardingSession[] @relation("BoardingTo")
-  seatBookingsFrom SeatBooking[]  @relation("SeatBookingFrom")
-  seatBookingsTo   SeatBooking[]  @relation("SeatBookingTo")
+  faresFrom        Fare[]            @relation("FareFrom")
+  faresTo          Fare[]            @relation("FareTo")
+  boardingsFrom    BoardingSession[] @relation("BoardingFrom")
+  boardingsTo      BoardingSession[] @relation("BoardingTo")
+  seatBookingsFrom SeatBooking[]     @relation("SeatBookingFrom")
+  seatBookingsTo   SeatBooking[]     @relation("SeatBookingTo")
 }
 
 model Fare {
   id          String @id @default(uuid())
   routeId     String
-  route     Route  @relation(fields: [routeId], references: [id])
+  route       Route  @relation(fields: [routeId], references: [id])
   fromStopId  String
   fromStop    Stop   @relation("FareFrom", fields: [fromStopId], references: [id])
   toStopId    String
   toStop      Stop   @relation("FareTo", fields: [toStopId], references: [id])
-  basePrice   Float  // 12 LKR per section/stop segment
-  acSurcharge Float  // 5 LKR per section for AC buses
+  basePrice   Float // 12 LKR per section/stop segment
+  acSurcharge Float // 5 LKR per section for AC buses
 }
 
 // ─────────────────────────────────────────────
@@ -128,15 +128,15 @@ model Bus {
   routeId            String
   route              Route     @relation(fields: [routeId], references: [id])
   seatBookingEnabled Boolean   @default(false)
-  seatPlanJson       String?   // JSON layout of seats
-  timeSlots          String?   // JSON array e.g. ["06:00","09:00","14:00","18:00"]
+  seatPlanJson       String? // JSON layout of seats
+  timeSlots          String? // JSON array e.g. ["06:00","09:00","14:00","18:00"]
   status             BusStatus @default(PENDING)
   createdAt          DateTime  @default(now())
 
-  assignments    BusDriverAssignment[]
-  device         BusDevice?
-  tripSessions   TripSession[]
-  seatBookings   SeatBooking[]
+  assignments  BusDriverAssignment[]
+  device       BusDevice?
+  tripSessions TripSession[]
+  seatBookings SeatBooking[]
 }
 
 // ─────────────────────────────────────────────
@@ -144,16 +144,18 @@ model Bus {
 // ─────────────────────────────────────────────
 
 model Driver {
-  id              String       @id @default(uuid())
-  busOwnerId      String
-  busOwner        User         @relation("DriverOwner", fields: [busOwnerId], references: [id])
-  name            String
-  nicNumber       String
-  nicImageUrl     String
-  licenseImageUrl String
-  pinHash         String       // Argon2-hashed 4-digit PIN
-  status          DriverStatus @default(PENDING)
-  createdAt       DateTime     @default(now())
+  id                  String       @id @default(uuid())
+  busOwnerId          String
+  busOwner            User         @relation("DriverOwner", fields: [busOwnerId], references: [id])
+  name                String
+  nicNumber           String
+  nicImageUrl         String
+  licenseImageUrl     String
+  nicBackImageUrl     String?
+  licenseBackImageUrl String?
+  pinHash             String // Argon2-hashed 4-digit PIN
+  status              DriverStatus @default(PENDING)
+  createdAt           DateTime     @default(now())
 
   assignments  BusDriverAssignment[]
   tripSessions TripSession[]
@@ -222,8 +224,8 @@ model BoardingSession {
   isActive            Boolean     @default(true)
   lastVerifiedAt      DateTime?
 
-  sosEvents   SosEvent[]
-  complaints  Complaint[]
+  sosEvents  SosEvent[]
+  complaints Complaint[]
 }
 
 // ─────────────────────────────────────────────
@@ -288,8 +290,7 @@ model JourneyHistory {
   busId         String
   tripSessionId String
   fareCharged   Float
-  rating        Int?     // 1–5 stars, nullable — filled after journey ends
-  feedback      String?  // Optional text feedback
+  rating        Int? // 1–5 stars, nullable — filled after journey ends
+  feedback      String? // Optional text feedback
   travelledAt   DateTime @default(now())
 }
-

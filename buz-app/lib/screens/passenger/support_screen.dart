@@ -13,6 +13,13 @@ class SupportScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _sendEmail(String email) async {
+    final Uri url = Uri.parse('mailto:$email');
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,14 +78,20 @@ class SupportScreen extends StatelessWidget {
             ),
             _buildContactOption(
               "Call Support",
-              "1938",
+              buzAdminContactNo,
               Icons.phone_in_talk_outlined,
-              onTap: () => _makeCall('1938'),
+              onTap: () => _makeCall(buzAdminContactNo),
             ),
             _buildContactOption(
               "Email Us",
-              "support@buz.lk",
+              buzAdminEmail,
               Icons.alternate_email_rounded,
+              onTap: () => _sendEmail(buzAdminEmail),
+            ),
+            _buildContactOption(
+              "Administration Office",
+              "$buzAdminName - $buzAdminLocation",
+              Icons.location_on_outlined,
               onTap: () {},
             ),
             const SizedBox(height: 32),

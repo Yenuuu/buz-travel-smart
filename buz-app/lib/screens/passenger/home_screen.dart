@@ -1,3 +1,4 @@
+// Purpose: Builds the Home screen for the passenger area of the Flutter app.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -349,10 +350,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
         body: SafeArea(
           child: Column(
             children: [
-              // ── Top App Bar ─────────────────────────────────────────────
               _buildTopBar(),
-
-              // ── Scrollable body ─────────────────────────────────────────
               Expanded(
                 child: FadeTransition(
                   opacity: _headerFadeAnim ?? const AlwaysStoppedAnimation(1.0),
@@ -361,27 +359,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ── Greeting ──────────────────────────────────────
                         _buildGreeting(),
-
-                        // ── Search bar ────────────────────────────────────
                         _buildSearchBar(),
-
                         if (_activeJourney != null) ...[
                           const SizedBox(height: 14),
                           _buildActiveJourneyPill(),
                         ],
-
                         const SizedBox(height: 24),
-
-                        // ── Nearby Bus Stops ──────────────────────────────
                         _buildSectionHeader('Nearby Bus Stops', onSeeAll: null),
                         const SizedBox(height: 12),
                         _buildNearbyStopsRow(),
-
                         const SizedBox(height: 24),
-
-                        // ── Available Buses ───────────────────────────────
                         _buildSectionHeader('Available Buses',
                             onSeeAll:
                                 _isLoadingStops ? null : _openSearchSheet),
@@ -402,7 +390,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Top App Bar ─────────────────────────────────────────────────────────────
   Widget _buildTopBar() {
     return Container(
       color: _surfaceColor,
@@ -424,7 +411,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
             ),
           ),
 
-          // BuZ logo — center
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -501,7 +487,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Greeting ───────────────────────────────────────────────────────────────
   Widget _buildGreeting() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -538,7 +523,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Search Bar ─────────────────────────────────────────────────────────────
   Widget _buildSearchBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -589,7 +573,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Section Header ─────────────────────────────────────────────────────────
   Widget _buildActiveJourneyPill() {
     final busPlate = _activeJourney?['busPlate'] ??
         _activeJourney?['plateNumber'] ??
@@ -676,7 +659,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Nearby Stops Row ───────────────────────────────────────────────────────
   Widget _buildNearbyStopsRow() {
     if (_isLoadingNearest && _allStops.isEmpty) {
       return const SizedBox(
@@ -786,7 +768,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Bus List ───────────────────────────────────────────────────────────────
   Widget _buildBusList() {
     if (_selectedFromStopId == null) {
       return _buildNoBusesPlaceholder('Select a departure stop to view buses');
@@ -1131,7 +1112,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
     );
   }
 
-  // ── Bottom Navigation ──────────────────────────────────────────────────────
   Widget _buildBottomNav() {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -1232,9 +1212,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen>
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Search Journey Bottom Sheet
-// ─────────────────────────────────────────────────────────────────────────────
 class _SearchJourneySheet extends StatefulWidget {
   final List<dynamic> allStops;
   final bool isLoadingStops;
@@ -1639,9 +1617,7 @@ class _SearchJourneySheetState extends State<_SearchJourneySheet> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Boarding Confirmation Modal Sheet (unchanged logic, updated style)
-// ─────────────────────────────────────────────────────────────────────────────
+// Presents nearby buses and starts a verified onboard journey when selected.
 class BoardingConfirmationSheet extends StatefulWidget {
   final List<dynamic> nearbyBuses;
   final List<dynamic> allStops;

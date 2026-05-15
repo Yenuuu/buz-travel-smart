@@ -1,3 +1,4 @@
+// Purpose: Builds the Post Journey Rating screen for the safety area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';

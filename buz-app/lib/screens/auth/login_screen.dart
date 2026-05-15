@@ -1,3 +1,4 @@
+// Purpose: Builds the Login screen for the auth area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
@@ -147,14 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 56),
-
-              // ── BuZ pin logo ──────────────────────────────────────────
               Center(
                 child: _BuZMiniPin(),
               ),
               const SizedBox(height: 28),
-
-              // ── Heading ───────────────────────────────────────────────
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: Column(
@@ -191,8 +188,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-
-              // ── White card form ───────────────────────────────────────
               Container(
                 decoration: BoxDecoration(
                   color: bgWhite,
@@ -209,7 +204,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── 3-Way Mode Switcher ──
                     _buildModeSwitcher(),
                     const SizedBox(height: 28),
 
@@ -338,10 +332,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 32),
-
-              // ── Sign up footer (only for Passenger mode) ──
               if (_authMode == AuthMode.passenger)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -378,7 +369,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontStyle: FontStyle.italic),
                   ),
                 ),
-
               const SizedBox(height: 48),
             ],
           ),
@@ -399,7 +389,6 @@ class _LoginScreenState extends State<LoginScreen> {
           final segmentWidth = constraints.maxWidth / 3;
           return Stack(
             children: [
-              // ── Sliding Pill Indicator ──
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 350),
                 curve: Curves.easeInOutBack,
@@ -425,8 +414,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-
-              // ── Clickable Labels ──
               Row(
                 children: [
                   _buildSwitchTab(

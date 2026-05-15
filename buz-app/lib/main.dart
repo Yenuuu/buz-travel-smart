@@ -1,3 +1,4 @@
+// Purpose: Starts the Flutter app, configures themes, permissions, notifications, and routes.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -59,7 +60,6 @@ void main() async {
     debugPrint("Global Flutter Error: ${details.exception}");
   };
 
-  // ── Error Boundary Implementation ──────────────────────────────────────────
   ErrorWidget.builder = (FlutterErrorDetails details) {
     return Material(
       child: Container(
@@ -114,7 +114,6 @@ void main() async {
     }
   }
 
-  // ── Runtime Permission Management ──────────────────────────────────────────
   // Required to prevent SecurityException on Android 14+
   if (isMobileRuntime) {
     try {
@@ -128,7 +127,6 @@ void main() async {
     }
   }
 
-  // ── Service Initialization Guards ─────────────────────────────────────────
   if (isMobileRuntime) {
     try {
       await NotificationService().initialize();

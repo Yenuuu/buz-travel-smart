@@ -1,3 +1,4 @@
+// Purpose: Wraps authenticated HTTP calls from Flutter screens to the backend.
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';

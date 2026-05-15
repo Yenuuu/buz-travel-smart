@@ -1,8 +1,9 @@
-const express = require('express');
-const crypto = require('crypto');
-const { body, query, validationResult } = require('express-validator');
-const prisma = require('../utils/prisma');
-const { verifyToken, requireRole } = require('../middleware/auth');
+// Purpose: Implements passenger seat reservation, payment confirmation, booking history, and availability APIs.
+const express = require("express");
+const crypto = require("crypto");
+const { body, query, validationResult } = require("express-validator");
+const prisma = require("../utils/prisma");
+const { verifyToken, requireRole } = require("../middleware/auth");
 const {
   MAX_TICKETS_PER_RESERVATION,
   formatDateOnly,
@@ -11,23 +12,21 @@ const {
   normalizeSeatPlan,
   validateTicketSelection,
   calculateFare,
-} = require('../utils/bookingRules');
+} = require("../utils/bookingRules");
 
 const router = express.Router();
 
 // All booking routes require passenger authentication
 router.use(verifyToken);
-router.use(requireRole('PASSENGER'));
+router.use(requireRole("PASSENGER"));
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/bookings/search
 // Search for buses enabling seat booking that serve the destination stop
-// ─────────────────────────────────────────────────────────────────────────────
 router.get(
-  '/search',
+  "/search",
   [
-    query('date').isISO8601().withMessage('Valid date is required'),
-    query('toStopId').notEmpty().withMessage('toStopId is required'),
+    query("date").isISO8601().withMessage("Valid date is required"),
+    query("toStopId").notEmpty().withMessage("toStopId is required"),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -44,7 +43,7 @@ router.get(
 
       const buses = await prisma.bus.findMany({
         where: {
-          status: 'APPROVED',
+          status: "APPROVED",
           seatBookingEnabled: true,
           route: {
             stops: {
@@ -56,7 +55,7 @@ router.get(
           route: {
             include: {
               stops: {
-                orderBy: { sequence: 'asc' },
+                orderBy: { sequence: "asc" },
               },
               fares: true,
             },
@@ -94,21 +93,19 @@ router.get(
 
       res.json(results);
     } catch (err) {
-      console.error('[GET /api/bookings/search]', err.message);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error("[GET /api/bookings/search]", err.message);
+      res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/bookings/seats/:busId
 // Returns available and booked seats for a bus on a specific date and time slot
-// ─────────────────────────────────────────────────────────────────────────────
 router.get(
-  '/seats/:busId',
+  "/seats/:busId",
   [
-    query('date').isISO8601().withMessage('Valid date is required'),
-    query('timeSlot').notEmpty().withMessage('timeSlot is required'),
+    query("date").isISO8601().withMessage("Valid date is required"),
+    query("timeSlot").notEmpty().withMessage("timeSlot is required"),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -123,7 +120,7 @@ router.get(
         where: { id: busId },
       });
 
-      if (!bus) return res.status(404).json({ error: 'Bus not found' });
+      if (!bus) return res.status(404).json({ error: "Bus not found" });
       if (!bus.seatPlanJson) return res.json([]);
 
       let seatPlan = [];
@@ -148,7 +145,7 @@ router.get(
             gte: dateValidation.startOfDay,
             lte: dateValidation.endOfDay,
           },
-          paymentStatus: { in: ['PENDING', 'PAID'] },
+          paymentStatus: { in: ["PENDING", "PAID"] },
         },
         select: { seatNumber: true },
       });
@@ -159,41 +156,39 @@ router.get(
 
       const result = allSeats.map((seatLabel) => ({
         seatNumber: seatLabel,
-        status: bookedSeatNumbers.has(seatLabel) ? 'BOOKED' : 'AVAILABLE',
+        status: bookedSeatNumbers.has(seatLabel) ? "BOOKED" : "AVAILABLE",
       }));
 
       res.json(result);
     } catch (err) {
-      console.error('[GET /api/bookings/seats/:busId]', err.message);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error("[GET /api/bookings/seats/:busId]", err.message);
+      res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/bookings/reserve
 // Creates a PENDING seat booking (validates fromStop is sequence 1)
-// ─────────────────────────────────────────────────────────────────────────────
 router.post(
-  '/reserve',
+  "/reserve",
   [
-    body('busId').notEmpty().withMessage('busId is required'),
-    body('seatNumber')
+    body("busId").notEmpty().withMessage("busId is required"),
+    body("seatNumber")
       .optional()
       .notEmpty()
-      .withMessage('seatNumber is required'),
-    body('seatNumbers')
+      .withMessage("seatNumber is required"),
+    body("seatNumbers")
       .optional()
       .isArray({ min: 1, max: MAX_TICKETS_PER_RESERVATION })
-      .withMessage('You can reserve 1 to 5 tickets only.'),
-    body('ticketCount')
+      .withMessage("You can reserve 1 to 5 tickets only."),
+    body("ticketCount")
       .optional()
       .isInt({ min: 1, max: MAX_TICKETS_PER_RESERVATION })
-      .withMessage('You can reserve 1 to 5 tickets only.'),
-    body('travelDate').isISO8601().withMessage('Valid travelDate is required'),
-    body('timeSlot').notEmpty().withMessage('timeSlot is required'),
-    body('fromStopId').notEmpty().withMessage('fromStopId is required'),
-    body('toStopId').notEmpty().withMessage('toStopId is required'),
+      .withMessage("You can reserve 1 to 5 tickets only."),
+    body("travelDate").isISO8601().withMessage("Valid travelDate is required"),
+    body("timeSlot").notEmpty().withMessage("timeSlot is required"),
+    body("fromStopId").notEmpty().withMessage("fromStopId is required"),
+    body("toStopId").notEmpty().withMessage("toStopId is required"),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -217,18 +212,18 @@ router.post(
           route: {
             include: {
               stops: {
-                orderBy: { sequence: 'asc' },
+                orderBy: { sequence: "asc" },
               },
             },
           },
         },
       });
 
-      if (!bus) return res.status(404).json({ error: 'Bus not found' });
+      if (!bus) return res.status(404).json({ error: "Bus not found" });
       if (!bus.seatBookingEnabled) {
         return res
           .status(400)
-          .json({ error: 'Seat booking is not enabled for this bus' });
+          .json({ error: "Seat booking is not enabled for this bus" });
       }
 
       let timeSlots = [];
@@ -240,7 +235,7 @@ router.post(
       if (!timeSlots.includes(timeSlot)) {
         return res
           .status(400)
-          .json({ error: 'Invalid time slot for this bus' });
+          .json({ error: "Invalid time slot for this bus" });
       }
 
       let seatLayout = [];
@@ -257,7 +252,7 @@ router.post(
         );
         if (invalidSeats.length > 0) {
           return res.status(400).json({
-            error: `Invalid seat selection: ${invalidSeats.join(', ')}`,
+            error: `Invalid seat selection: ${invalidSeats.join(", ")}`,
           });
         }
       }
@@ -266,12 +261,12 @@ router.post(
       const toStop = bus.route.stops.find((stop) => stop.id === toStopId);
       if (!fromStop || !toStop) {
         return res.status(400).json({
-          error: 'Selected stops are not on this bus route',
+          error: "Selected stops are not on this bus route",
         });
       }
       if (fromStop.sequence >= toStop.sequence) {
         return res.status(400).json({
-          error: 'Destination must be after the boarding stop',
+          error: "Destination must be after the boarding stop",
         });
       }
 
@@ -290,7 +285,7 @@ router.post(
             gte: dateValidation.startOfDay,
             lte: dateValidation.endOfDay,
           },
-          paymentStatus: { in: ['PENDING', 'PAID'] },
+          paymentStatus: { in: ["PENDING", "PAID"] },
         },
       });
 
@@ -300,7 +295,7 @@ router.post(
         return res.status(409).json({
           error:
             unavailable.length === seatNumbers.length
-              ? 'Selected seats are already booked or reserved'
+              ? "Selected seats are already booked or reserved"
               : `Only ${availableCount} seats are available for this trip.`,
           unavailableSeats: unavailable,
         });
@@ -317,16 +312,16 @@ router.post(
               gte: dateValidation.startOfDay,
               lte: dateValidation.endOfDay,
             },
-            paymentStatus: { in: ['PENDING', 'PAID'] },
+            paymentStatus: { in: ["PENDING", "PAID"] },
           },
           select: { seatNumber: true },
         });
 
         if (stillReserved.length > 0) {
           const error = new Error(
-            'Selected seats are already booked or reserved',
+            "Selected seats are already booked or reserved",
           );
-          error.code = 'SEATS_UNAVAILABLE';
+          error.code = "SEATS_UNAVAILABLE";
           error.unavailableSeats = stillReserved.map(
             (booking) => booking.seatNumber,
           );
@@ -346,7 +341,7 @@ router.post(
                 fromStopId,
                 toStopId,
                 bookingGroupId,
-                paymentStatus: 'PENDING',
+                paymentStatus: "PENDING",
               },
             }),
           );
@@ -362,23 +357,21 @@ router.post(
         seatNumbers: bookings.map((booking) => booking.seatNumber),
       });
     } catch (err) {
-      if (err.code === 'SEATS_UNAVAILABLE' || err.code === 'P2002') {
+      if (err.code === "SEATS_UNAVAILABLE" || err.code === "P2002") {
         return res.status(409).json({
-          error: 'Selected seats are already booked or reserved',
+          error: "Selected seats are already booked or reserved",
           unavailableSeats: err.unavailableSeats,
         });
       }
-      console.error('[POST /api/bookings/reserve]', err.message);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error("[POST /api/bookings/reserve]", err.message);
+      res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/bookings/pay/:bookingId
 // Dummy payment execution
-// ─────────────────────────────────────────────────────────────────────────────
-router.post('/pay/:bookingId', async (req, res) => {
+router.post("/pay/:bookingId", async (req, res) => {
   const { bookingId } = req.params;
   const userId = req.user.userId;
 
@@ -387,43 +380,41 @@ router.post('/pay/:bookingId', async (req, res) => {
       where: { id: bookingId, userId },
     });
 
-    if (!booking) return res.status(404).json({ error: 'Booking not found' });
-    if (booking.paymentStatus === 'PAID') {
-      return res.status(400).json({ error: 'Booking is already paid' });
+    if (!booking) return res.status(404).json({ error: "Booking not found" });
+    if (booking.paymentStatus === "PAID") {
+      return res.status(400).json({ error: "Booking is already paid" });
     }
 
-    // Mark as PAID
+    // Payment is simulated in this project, so confirmation moves the booking to PAID.
     await prisma.seatBooking.update({
       where: { id: bookingId },
-      data: { paymentStatus: 'PAID' },
+      data: { paymentStatus: "PAID" },
     });
 
     // Generate random confirmation number
     const rand = Math.floor(Math.random() * 100000000)
       .toString()
-      .padStart(8, '0');
+      .padStart(8, "0");
 
     res.json({
       success: true,
       confirmationNumber: `BUZ-${rand}`,
     });
   } catch (err) {
-    console.error('[POST /api/bookings/pay]', err.message);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("[POST /api/bookings/pay]", err.message);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/bookings/my-bookings
 // Returns users upcoming and past bookings
-// ─────────────────────────────────────────────────────────────────────────────
-router.get('/my-bookings', async (req, res) => {
+router.get("/my-bookings", async (req, res) => {
   const userId = req.user.userId;
 
   try {
     const bookings = await prisma.seatBooking.findMany({
-      where: { userId, paymentStatus: 'PAID' },
-      orderBy: { travelDate: 'desc' },
+      where: { userId, paymentStatus: "PAID" },
+      orderBy: { travelDate: "desc" },
       include: {
         bus: {
           include: { route: true },
@@ -444,16 +435,16 @@ router.get('/my-bookings', async (req, res) => {
         return {
           ...b,
           travelDateOnly: formatDateOnly(b.travelDate),
-          fromStop: { name: fromStop?.name || 'Unknown' },
-          toStop: { name: toStop?.name || 'Unknown' },
+          fromStop: { name: fromStop?.name || "Unknown" },
+          toStop: { name: toStop?.name || "Unknown" },
         };
       }),
     );
 
     res.json(enriched);
   } catch (err) {
-    console.error('[GET /api/bookings/my-bookings]', err.message);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("[GET /api/bookings/my-bookings]", err.message);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 

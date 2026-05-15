@@ -1,3 +1,4 @@
+// Purpose: Builds the Journey Dashboard screen for the driver area of the Flutter app.
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -419,7 +420,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
 
     const fallbackColumns = 4;
     final rows = <List<String>>[];
-    for (var index = 0; index < fallbackSeats.length; index += fallbackColumns) {
+    for (var index = 0;
+        index < fallbackSeats.length;
+        index += fallbackColumns) {
       rows.add(
         fallbackSeats
             .skip(index)
@@ -686,10 +689,9 @@ class _JourneyDashboardScreenState extends State<JourneyDashboardScreen> {
         color: bgWhite,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color:
-              checkedIn
-                  ? successGreen.withValues(alpha: 0.35)
-                  : Colors.transparent,
+          color: checkedIn
+              ? successGreen.withValues(alpha: 0.35)
+              : Colors.transparent,
         ),
       ),
       child: Column(

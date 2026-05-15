@@ -1,15 +1,16 @@
-const { PrismaClient } = require('../generated/prisma');
+// Purpose: Synchronizes demo route 100 data used for local testing and presentations.
+const { PrismaClient } = require("../generated/prisma");
 
 const prisma = new PrismaClient();
 
 const route100Stops = [
-  { sequence: 1, name: 'Pettah', latitude: 6.9385, longitude: 79.8497 },
-  { sequence: 2, name: 'Slave Island', latitude: 6.9178, longitude: 79.8490 },
-  { sequence: 3, name: 'Bambalapitiya', latitude: 6.8924, longitude: 79.8558 },
-  { sequence: 4, name: 'Wellawatte', latitude: 6.8724, longitude: 79.8600 },
-  { sequence: 5, name: 'Dehiwala', latitude: 6.8511, longitude: 79.8650 },
-  { sequence: 6, name: 'Mount Lavinia', latitude: 6.8385, longitude: 79.8651 },
-  { sequence: 7, name: 'Moratuwa', latitude: 6.7971, longitude: 79.8817 },
+  { sequence: 1, name: "Pettah", latitude: 6.9385, longitude: 79.8497 },
+  { sequence: 2, name: "Slave Island", latitude: 6.9178, longitude: 79.849 },
+  { sequence: 3, name: "Bambalapitiya", latitude: 6.8924, longitude: 79.8558 },
+  { sequence: 4, name: "Wellawatte", latitude: 6.8724, longitude: 79.86 },
+  { sequence: 5, name: "Dehiwala", latitude: 6.8511, longitude: 79.865 },
+  { sequence: 6, name: "Mount Lavinia", latitude: 6.8385, longitude: 79.8651 },
+  { sequence: 7, name: "Moratuwa", latitude: 6.7971, longitude: 79.8817 },
 ];
 
 function generateFares(stops) {
@@ -30,15 +31,15 @@ function generateFares(stops) {
 
 async function main() {
   const route = await prisma.route.upsert({
-    where: { routeNumber: '100' },
+    where: { routeNumber: "100" },
     update: {
-      name: 'Pettah to Moratuwa',
-      description: 'Coastal corridor from Pettah to Moratuwa',
+      name: "Pettah to Moratuwa",
+      description: "Coastal corridor from Pettah to Moratuwa",
     },
     create: {
-      routeNumber: '100',
-      name: 'Pettah to Moratuwa',
-      description: 'Coastal corridor from Pettah to Moratuwa',
+      routeNumber: "100",
+      name: "Pettah to Moratuwa",
+      description: "Coastal corridor from Pettah to Moratuwa",
     },
   });
 
@@ -71,7 +72,7 @@ async function main() {
     });
   } catch (error) {
     console.warn(
-      'Could not delete old Route 100 stops because existing records reference them.'
+      "Could not delete old Route 100 stops because existing records reference them.",
     );
   }
 
@@ -84,7 +85,7 @@ async function main() {
     });
   }
 
-  console.log('Route 100 synced to Pettah to Moratuwa.');
+  console.log("Route 100 synced to Pettah to Moratuwa.");
 }
 
 main()

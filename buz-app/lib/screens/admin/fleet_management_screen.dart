@@ -1,3 +1,4 @@
+// Purpose: Builds the Fleet Management screen for the admin area of the Flutter app.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

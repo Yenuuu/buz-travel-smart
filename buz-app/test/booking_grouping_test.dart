@@ -1,3 +1,4 @@
+// Purpose: Tests Flutter booking grouping so multi-seat reservations display as one booking.
 import 'package:buz_app/utils/booking_grouping.dart';
 import 'package:flutter_test/flutter_test.dart';
 

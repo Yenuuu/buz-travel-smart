@@ -1,13 +1,12 @@
-const express = require('express');
-const { body, validationResult } = require('express-validator');
-const argon2 = require('argon2');
-const rateLimit = require('express-rate-limit');
-// After running `npx prisma migrate dev`, the client is generated at:
-//   buz-backend/generated/prisma  (path relative to src/routes/ = ../../generated/prisma)
-const prisma = require('../utils/prisma');
-const { generateToken } = require('../utils/jwt');
-const { createOtp, verifyOtp } = require('../utils/otp');
-const { sendOtpEmail } = require('../utils/email');
+// Purpose: Implements registration, login, OTP verification, and password reset API routes.
+const express = require("express");
+const { body, validationResult } = require("express-validator");
+const argon2 = require("argon2");
+const rateLimit = require("express-rate-limit");
+const prisma = require("../utils/prisma");
+const { generateToken } = require("../utils/jwt");
+const { createOtp, verifyOtp } = require("../utils/otp");
+const { sendOtpEmail } = require("../utils/email");
 
 const router = express.Router();
 
@@ -33,55 +32,54 @@ async function sendVerificationOtp(user) {
   const { code, throttled } = await createOtp({
     userId: user.id,
     email: user.email,
-    purpose: 'EMAIL_VERIFY',
+    purpose: "EMAIL_VERIFY",
   });
   if (throttled) {
     return { delivered: false, throttled: true };
   }
-  return sendOtpEmail({ to: user.email, code, purpose: 'EMAIL_VERIFY' });
+  return sendOtpEmail({ to: user.email, code, purpose: "EMAIL_VERIFY" });
 }
 
-// ─── Auth-specific rate limiter: 10 req / 15 min per IP ───────────────────────
+// Protects login, registration, and OTP routes from repeated brute-force attempts.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  skip: () => process.env.NODE_ENV === 'test',
+  skip: () => process.env.NODE_ENV === "test",
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many auth requests, please try again in 15 minutes.' },
+  message: { error: "Too many auth requests, please try again in 15 minutes." },
 });
 
 router.use(authLimiter);
 
-// ─── Validation rules ──────────────────────────────────────────────────────────
+// These validators keep malformed auth requests out of the route handlers.
 const registerValidation = [
-  body('name').trim().notEmpty().withMessage('Name is required'),
-  body('email')
+  body("name").trim().notEmpty().withMessage("Name is required"),
+  body("email")
     .trim()
     .isEmail()
-    .withMessage('Valid email is required')
+    .withMessage("Valid email is required")
     .normalizeEmail(),
-  body('phone').trim().notEmpty().withMessage('Phone number is required'),
-  body('password')
+  body("phone").trim().notEmpty().withMessage("Phone number is required"),
+  body("password")
     .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters'),
-  body('role')
-    .isIn(['PASSENGER', 'BUS_OWNER'])
-    .withMessage('Role must be PASSENGER or BUS_OWNER'),
+    .withMessage("Password must be at least 8 characters"),
+  body("role")
+    .isIn(["PASSENGER", "BUS_OWNER"])
+    .withMessage("Role must be PASSENGER or BUS_OWNER"),
 ];
 
 const loginValidation = [
-  body('email')
+  body("email")
     .trim()
     .isEmail()
-    .withMessage('Valid email is required')
+    .withMessage("Valid email is required")
     .normalizeEmail(),
-  body('password').notEmpty().withMessage('Password is required'),
+  body("password").notEmpty().withMessage("Password is required"),
 ];
 
-// ─── POST /api/auth/register ───────────────────────────────────────────────────
-router.post('/register', registerValidation, async (req, res) => {
-  // Check validation errors
+// Creates or refreshes an unverified passenger/owner account and sends an email OTP.
+router.post("/register", registerValidation, async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(422).json({ errors: errors.array() });
@@ -94,7 +92,7 @@ router.post('/register', registerValidation, async (req, res) => {
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       if (existing.emailVerified) {
-        return res.status(409).json({ error: 'Email is already registered' });
+        return res.status(409).json({ error: "Email is already registered" });
       }
 
       const passwordHash = await argon2.hash(password);
@@ -112,10 +110,9 @@ router.post('/register', registerValidation, async (req, res) => {
 
       return res.status(200).json({
         emailVerificationRequired: true,
-        message:
-          emailResult.throttled
-            ? 'A verification code was already sent. Please check your inbox.'
-            : 'Verification code resent. Please verify your email using the OTP code sent to your inbox.',
+        message: emailResult.throttled
+          ? "A verification code was already sent. Please check your inbox."
+          : "Verification code resent. Please verify your email using the OTP code sent to your inbox.",
         user: sanitizeUser(user),
         devOtp: emailResult.devCode,
       });
@@ -140,18 +137,18 @@ router.post('/register', registerValidation, async (req, res) => {
     return res.status(201).json({
       emailVerificationRequired: true,
       message:
-        'Account created. Please verify your email using the OTP code sent to your inbox.',
+        "Account created. Please verify your email using the OTP code sent to your inbox.",
       user: sanitizeUser(user),
       devOtp: emailResult.devCode,
     });
   } catch (err) {
-    console.error('[register] Error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
+    console.error("[register] Error:", err.message);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// ─── POST /api/auth/login ──────────────────────────────────────────────────────
-router.post('/login', loginValidation, async (req, res) => {
+// Issues a JWT only after password and email-verification checks pass.
+router.post("/login", loginValidation, async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(422).json({ errors: errors.array() });
@@ -167,26 +164,26 @@ router.post('/login', loginValidation, async (req, res) => {
     if (!user) {
       console.warn(`[Auth Failure] User not found: "${email}"`);
       // Dummy hash to prevent timing oracle
-      await argon2.hash('dummy_timing_guard');
-      return res.status(401).json({ error: 'User not found' });
+      await argon2.hash("dummy_timing_guard");
+      return res.status(401).json({ error: "User not found" });
     }
 
     // Verify password
     const valid = await argon2.verify(user.passwordHash, password);
     if (!valid) {
       console.warn(`[Auth Failure] Incorrect password for user: "${email}"`);
-      return res.status(401).json({ error: 'Incorrect password' });
+      return res.status(401).json({ error: "Incorrect password" });
     }
 
     if (
-      (user.role === 'PASSENGER' || user.role === 'BUS_OWNER') &&
+      (user.role === "PASSENGER" || user.role === "BUS_OWNER") &&
       !user.emailVerified
     ) {
       const emailResult = await sendVerificationOtp(user);
       return res.status(403).json({
         error: emailResult.throttled
-          ? 'Please verify your email using the OTP already sent to your inbox.'
-          : 'Please verify your email before logging in.',
+          ? "Please verify your email using the OTP already sent to your inbox."
+          : "Please verify your email before logging in.",
         emailVerificationRequired: true,
         email: user.email,
         devOtp: emailResult.devCode,
@@ -196,24 +193,25 @@ router.post('/login', loginValidation, async (req, res) => {
     // Generate JWT with 30-day expiry
     return res.status(200).json(authResponse(user));
   } catch (err) {
-    console.error('[login] Error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
+    console.error("[login] Error:", err.message);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
 router.post(
-  '/verify-email',
+  "/verify-email",
   [
-    body('email')
+    body("email")
       .trim()
       .isEmail()
-      .withMessage('Valid email is required')
+      .withMessage("Valid email is required")
       .normalizeEmail(),
-    body('otp')
+    body("otp")
       .trim()
       .isLength({ min: 6, max: 6 })
-      .withMessage('A 6-digit OTP is required'),
+      .withMessage("A 6-digit OTP is required"),
   ],
+  // Completes registration by matching the submitted OTP to the stored challenge.
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty())
@@ -224,7 +222,7 @@ router.post(
     try {
       const result = await verifyOtp({
         email,
-        purpose: 'EMAIL_VERIFY',
+        purpose: "EMAIL_VERIFY",
         code: otp,
       });
       if (result.error) return res.status(400).json({ error: result.error });
@@ -236,21 +234,22 @@ router.post(
 
       return res.json(authResponse(user));
     } catch (err) {
-      console.error('[verify-email] Error:', err.message);
-      return res.status(500).json({ error: 'Internal server error' });
+      console.error("[verify-email] Error:", err.message);
+      return res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
 router.post(
-  '/resend-verification',
+  "/resend-verification",
   [
-    body('email')
+    body("email")
       .trim()
       .isEmail()
-      .withMessage('Valid email is required')
+      .withMessage("Valid email is required")
       .normalizeEmail(),
   ],
+  // Sends a new verification code only if the account still needs verification.
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty())
@@ -260,33 +259,34 @@ router.post(
 
     try {
       const user = await prisma.user.findUnique({ where: { email } });
-      if (!user) return res.status(404).json({ error: 'User not found' });
+      if (!user) return res.status(404).json({ error: "User not found" });
       if (user.emailVerified)
-        return res.json({ message: 'Email is already verified' });
+        return res.json({ message: "Email is already verified" });
 
       const emailResult = await sendVerificationOtp(user);
       return res.json({
         message: emailResult.throttled
-          ? 'A verification code was already sent. Please check your inbox.'
-          : 'Verification code sent',
+          ? "A verification code was already sent. Please check your inbox."
+          : "Verification code sent",
         devOtp: emailResult.devCode,
       });
     } catch (err) {
-      console.error('[resend-verification] Error:', err.message);
-      return res.status(500).json({ error: 'Internal server error' });
+      console.error("[resend-verification] Error:", err.message);
+      return res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
 router.post(
-  '/forgot-password',
+  "/forgot-password",
   [
-    body('email')
+    body("email")
       .trim()
       .isEmail()
-      .withMessage('Valid email is required')
+      .withMessage("Valid email is required")
       .normalizeEmail(),
   ],
+  // Starts password reset for an existing verified passenger or bus owner account.
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty())
@@ -298,64 +298,63 @@ router.post(
       const user = await prisma.user.findUnique({ where: { email } });
       if (!user) {
         return res.json({
-          message: 'If this email exists, a reset code has been sent.',
+          message: "If this email exists, a reset code has been sent.",
         });
       }
-      if (!['PASSENGER', 'BUS_OWNER'].includes(user.role)) {
-        return res
-          .status(403)
-          .json({
-            error:
-              'Password reset is available for passengers and bus owners only.',
-          });
+      if (!["PASSENGER", "BUS_OWNER"].includes(user.role)) {
+        return res.status(403).json({
+          error:
+            "Password reset is available for passengers and bus owners only.",
+        });
       }
       if (!user.emailVerified) {
         return res.status(403).json({
-          error: 'Please verify your email before resetting your password.',
+          error: "Please verify your email before resetting your password.",
         });
       }
       const { code, throttled } = await createOtp({
         userId: user.id,
         email: user.email,
-        purpose: 'PASSWORD_RESET',
+        purpose: "PASSWORD_RESET",
       });
       const emailResult = throttled
         ? { throttled: true }
         : await sendOtpEmail({
             to: user.email,
             code,
-            purpose: 'PASSWORD_RESET',
+            purpose: "PASSWORD_RESET",
           });
 
       return res.json({
         message: emailResult.throttled
-          ? 'A reset code was already sent. Please check your inbox.'
-          : 'If this email exists, a reset code has been sent.',
+          ? "A reset code was already sent. Please check your inbox."
+          : "If this email exists, a reset code has been sent.",
         devOtp: emailResult.devCode,
       });
     } catch (err) {
-      console.error('[forgot-password] Error:', err.message);
-      return res.status(500).json({ error: 'Internal server error' });
+      console.error("[forgot-password] Error:", err.message);
+      return res.status(500).json({ error: "Internal server error" });
     }
   },
 );
 
 router.post(
-  '/reset-password',
+  "/reset-password",
   [
-    body('email')
+    body("email")
       .trim()
       .isEmail()
-      .withMessage('Valid email is required')
+      .withMessage("Valid email is required")
       .normalizeEmail(),
-    body('otp')
+    body("otp")
       .trim()
       .isLength({ min: 6, max: 6 })
-      .withMessage('A 6-digit OTP is required'),
-    body('password')
+      .withMessage("A 6-digit OTP is required"),
+    body("password")
       .isLength({ min: 8 })
-      .withMessage('Password must be at least 8 characters'),
+      .withMessage("Password must be at least 8 characters"),
   ],
+  // Replaces the stored password hash after the reset OTP is verified.
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty())
@@ -366,7 +365,7 @@ router.post(
     try {
       const result = await verifyOtp({
         email,
-        purpose: 'PASSWORD_RESET',
+        purpose: "PASSWORD_RESET",
         code: otp,
       });
       if (result.error) return res.status(400).json({ error: result.error });
@@ -381,11 +380,11 @@ router.post(
 
       return res.json({
         message:
-          'Password reset successful. Please log in with your new password.',
+          "Password reset successful. Please log in with your new password.",
       });
     } catch (err) {
-      console.error('[reset-password] Error:', err.message);
-      return res.status(500).json({ error: 'Internal server error' });
+      console.error("[reset-password] Error:", err.message);
+      return res.status(500).json({ error: "Internal server error" });
     }
   },
 );

@@ -1,3 +1,4 @@
+// Purpose: Stores and exposes the selected light or dark theme mode.
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

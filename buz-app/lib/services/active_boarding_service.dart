@@ -1,3 +1,4 @@
+// Purpose: Persists the active passenger boarding session on the device.
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';

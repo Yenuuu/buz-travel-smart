@@ -1,3 +1,4 @@
+// Purpose: Builds the Seat Booking screen for the booking area of the Flutter app.
 import 'package:flutter/material.dart';
 
 class SeatBookingScreen extends StatelessWidget {

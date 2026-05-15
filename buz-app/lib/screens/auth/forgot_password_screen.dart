@@ -1,3 +1,4 @@
+// Purpose: Builds the Forgot Password screen for the auth area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -72,7 +73,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Enter your account email on the login screen first.'),
+            content:
+                Text('Enter your account email on the login screen first.'),
             backgroundColor: warningAmber,
           ),
         );

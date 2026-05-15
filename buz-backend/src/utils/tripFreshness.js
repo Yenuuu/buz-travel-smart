@@ -1,4 +1,5 @@
-const prisma = require('./prisma');
+// Purpose: Decides whether an active trip is recent enough to be shown as live.
+const prisma = require("./prisma");
 
 const ACTIVE_TRIP_GRACE_MS = 12 * 60 * 60 * 1000;
 

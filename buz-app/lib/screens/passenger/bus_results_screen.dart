@@ -1,3 +1,4 @@
+// Purpose: Builds the Bus Results screen for the passenger area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -78,13 +79,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // ── Custom header ─────────────────────────────────────────────
             _buildHeader(),
-
-            // ── Route summary pill ────────────────────────────────────────
             _buildRouteSummary(),
-
-            // ── Content ───────────────────────────────────────────────────
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -112,7 +108,6 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
     );
   }
 
-  // ── Custom header ──────────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
       color: bgWhite,
@@ -167,7 +162,6 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
     );
   }
 
-  // ── Route summary ──────────────────────────────────────────────────────────
   Widget _buildRouteSummary() {
     return Container(
       color: bgWhite,
@@ -354,7 +348,6 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Top row ──────────────────────────────────────────────────
             Row(
               children: [
                 // Route number pill
@@ -414,7 +407,6 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
             Container(height: 1, color: const Color(0xFFF1F5F9)),
             const SizedBox(height: 12),
 
-            // ── Info row ──────────────────────────────────────────────────
             Row(
               children: [
                 // Fare
@@ -497,7 +489,6 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Action buttons ────────────────────────────────────────────
             Row(
               children: [
                 // TRACK

@@ -1,7 +1,8 @@
-const nodemailer = require('nodemailer');
+// Purpose: Sends OTP emails through SMTP when email delivery is configured.
+const nodemailer = require("nodemailer");
 
 function smtpConfigured() {
-  if (process.env.NODE_ENV === 'test') return false;
+  if (process.env.NODE_ENV === "test") return false;
 
   return Boolean(
     process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS,
@@ -14,7 +15,7 @@ function createTransporter() {
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
+    secure: process.env.SMTP_SECURE === "true",
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
@@ -24,13 +25,13 @@ function createTransporter() {
 
 async function sendOtpEmail({ to, code, purpose }) {
   const subject =
-    purpose === 'PASSWORD_RESET'
-      ? 'BuZ password reset code'
-      : 'Verify your BuZ email address';
+    purpose === "PASSWORD_RESET"
+      ? "BuZ password reset code"
+      : "Verify your BuZ email address";
   const intro =
-    purpose === 'PASSWORD_RESET'
-      ? 'Use this code to reset your BuZ password.'
-      : 'Use this code to verify your BuZ account.';
+    purpose === "PASSWORD_RESET"
+      ? "Use this code to reset your BuZ password."
+      : "Use this code to verify your BuZ account.";
 
   const text = `${intro}\n\nYour code is: ${code}\n\nThis code expires in 10 minutes.`;
   const html = `
@@ -48,7 +49,7 @@ async function sendOtpEmail({ to, code, purpose }) {
     console.log(`[dev email] ${subject} for ${to}: ${code}`);
     return {
       delivered: false,
-      devCode: process.env.NODE_ENV === 'production' ? undefined : code,
+      devCode: process.env.NODE_ENV === "production" ? undefined : code,
     };
   }
 

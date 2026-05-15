@@ -1,4 +1,4 @@
-// BuZ Travel Smart — Prisma Schema
+// Purpose: Defines the PostgreSQL database models and relationships used by the BuZ backend.
 // PostgreSQL datasource for local development and migrations
 
 generator client {
@@ -40,9 +40,7 @@ enum SeatPaymentStatus {
   PAID
 }
 
-// ─────────────────────────────────────────────
 // ENUMS
-// ─────────────────────────────────────────────
 
 // Role: PASSENGER, BUS_OWNER, ADMIN
 // BusType: AC, NON_AC
@@ -50,9 +48,7 @@ enum SeatPaymentStatus {
 // DriverStatus: PENDING, APPROVED, REJECTED
 // SeatPaymentStatus: PENDING, PAID
 
-// ─────────────────────────────────────────────
 // USER
-// ─────────────────────────────────────────────
 
 model User {
   id            String   @id @default(uuid())
@@ -89,9 +85,7 @@ model OtpCode {
   @@index([email, purpose])
 }
 
-// ─────────────────────────────────────────────
 // ROUTE & STOP
-// ─────────────────────────────────────────────
 
 model Route {
   id          String  @id @default(uuid())
@@ -133,9 +127,7 @@ model Fare {
   acSurcharge Float // 5 LKR per section for AC buses
 }
 
-// ─────────────────────────────────────────────
 // BUS
-// ─────────────────────────────────────────────
 
 model Bus {
   id                 String    @id @default(uuid())
@@ -157,9 +149,7 @@ model Bus {
   seatBookings SeatBooking[]
 }
 
-// ─────────────────────────────────────────────
 // DRIVER
-// ─────────────────────────────────────────────
 
 model Driver {
   id                  String       @id @default(uuid())
@@ -179,9 +169,7 @@ model Driver {
   tripSessions TripSession[]
 }
 
-// ─────────────────────────────────────────────
-// BUS–DRIVER ASSIGNMENT
-// ─────────────────────────────────────────────
+// BUS-DRIVER ASSIGNMENT
 
 model BusDriverAssignment {
   id       String @id @default(uuid())
@@ -191,9 +179,7 @@ model BusDriverAssignment {
   driver   Driver @relation(fields: [driverId], references: [id])
 }
 
-// ─────────────────────────────────────────────
 // BUS DEVICE (IoT / tablet auth)
-// ─────────────────────────────────────────────
 
 model BusDevice {
   id           String @id @default(uuid())
@@ -202,9 +188,7 @@ model BusDevice {
   passwordHash String // Argon2-hashed device password
 }
 
-// ─────────────────────────────────────────────
 // TRIP SESSION
-// ─────────────────────────────────────────────
 
 model TripSession {
   id               String    @id @default(uuid())
@@ -223,9 +207,7 @@ model TripSession {
   boardingSessions BoardingSession[]
 }
 
-// ─────────────────────────────────────────────
 // BOARDING SESSION
-// ─────────────────────────────────────────────
 
 model BoardingSession {
   id                  String      @id @default(uuid())
@@ -246,9 +228,7 @@ model BoardingSession {
   complaints Complaint[]
 }
 
-// ─────────────────────────────────────────────
 // SEAT BOOKING
-// ─────────────────────────────────────────────
 
 model SeatBooking {
   id             String            @id @default(uuid())
@@ -272,9 +252,7 @@ model SeatBooking {
   @@index([bookingGroupId])
 }
 
-// ─────────────────────────────────────────────
 // SOS EVENT
-// ─────────────────────────────────────────────
 
 model SosEvent {
   id                String          @id @default(uuid())
@@ -285,9 +263,7 @@ model SosEvent {
   longitude         Float
 }
 
-// ─────────────────────────────────────────────
 // COMPLAINT
-// ─────────────────────────────────────────────
 
 model Complaint {
   id                String          @id @default(uuid())
@@ -297,9 +273,7 @@ model Complaint {
   createdAt         DateTime        @default(now())
 }
 
-// ─────────────────────────────────────────────
 // JOURNEY HISTORY
-// ─────────────────────────────────────────────
 
 model JourneyHistory {
   id            String   @id @default(uuid())
@@ -310,7 +284,7 @@ model JourneyHistory {
   busId         String
   tripSessionId String
   fareCharged   Float
-  rating        Int? // 1–5 stars, nullable — filled after journey ends
+  rating        Int? // 1-5 stars, nullable — filled after journey ends
   feedback      String? // Optional text feedback
   travelledAt   DateTime @default(now())
 }

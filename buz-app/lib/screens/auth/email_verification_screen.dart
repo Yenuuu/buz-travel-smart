@@ -1,3 +1,4 @@
+// Purpose: Builds the Email Verification screen for the auth area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 

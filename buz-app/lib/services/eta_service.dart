@@ -1,3 +1,4 @@
+// Purpose: Calculates estimated travel times from coordinates and speed.
 import 'dart:math';
 
 class ETAService {

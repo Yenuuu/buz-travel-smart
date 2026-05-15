@@ -1,3 +1,4 @@
+// Purpose: Builds the Splash screen for the auth area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
@@ -68,7 +69,6 @@ class _SplashScreenState extends State<SplashScreen>
       backgroundColor: bgSurface,
       body: Stack(
         children: [
-          // ── Premium light gradient background ──────────────────────────
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -78,8 +78,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-
-          // ── Main centered content ─────────────────────────────────────
           Center(
             child: FadeTransition(
               opacity: _fadeAnim,
@@ -88,7 +86,6 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Premium Logo Card
                     Container(
                       padding: const EdgeInsets.all(28),
                       decoration: BoxDecoration(
@@ -140,8 +137,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-
-          // ── Bottom loading label ──────────────────────────────────────
           Positioned(
             bottom: 60,
             left: 0,
@@ -167,9 +162,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Animated loading dots
-// ─────────────────────────────────────────────────────────────────────────────
 class _LoadingDots extends StatefulWidget {
   @override
   State<_LoadingDots> createState() => _LoadingDotsState();

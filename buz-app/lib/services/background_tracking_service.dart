@@ -1,3 +1,4 @@
+// Purpose: Broadcasts bus GPS updates while a driver journey is active.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
@@ -63,7 +64,6 @@ class BackgroundTrackingService {
       service.stopSelf();
     });
 
-    // ── Tracking Logic ───────────────────────────────────────────────────────
     IO.Socket? socket;
     StreamSubscription<Position>? positionStream;
     Timer? heartbeatTimer;

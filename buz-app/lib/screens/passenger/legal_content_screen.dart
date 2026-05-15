@@ -1,3 +1,4 @@
+// Purpose: Builds the Legal Content screen for the passenger area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';

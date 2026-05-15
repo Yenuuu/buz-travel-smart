@@ -1,3 +1,4 @@
+// Purpose: Shows the floating BuZ assistant shortcut used on passenger screens.
 import 'package:flutter/material.dart';
 import '../constants.dart';
 

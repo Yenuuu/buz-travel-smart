@@ -1,3 +1,4 @@
+// Purpose: Builds the Live Tracking screen for the passenger area of the Flutter app.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -1204,7 +1205,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
                             const SizedBox(height: 16),
 
-                            // ETA — large
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(

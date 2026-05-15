@@ -1,3 +1,4 @@
+// Purpose: Builds the Approvals screen for the admin area of the Flutter app.
 import 'dart:convert';
 import 'dart:typed_data';
 

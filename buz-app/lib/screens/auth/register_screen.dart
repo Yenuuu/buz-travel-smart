@@ -1,3 +1,4 @@
+// Purpose: Builds the Register screen for the auth area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
@@ -77,8 +78,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 40),
-
-              // ── BuZ logo ────────────────────────────────────────────
               Center(
                 child: Image.asset(
                   'assets/images/buz_logo.png',
@@ -87,8 +86,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-
-              // ── Heading ─────────────────────────────────────────────
               Text(
                 'Create Account',
                 textAlign: TextAlign.center,
@@ -106,8 +103,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 style: GoogleFonts.inter(fontSize: 15, color: textMuted),
               ),
               const SizedBox(height: 28),
-
-              // ── Role Selector ────────────────────────────────────────
               Text('I AM A',
                   style: GoogleFonts.inter(
                     fontSize: 11,
@@ -125,10 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Icons.directions_bus_filled_rounded),
                 ],
               ),
-
               const SizedBox(height: 24),
-
-              // ── White card form ─────────────────────────────────────
               Container(
                 decoration: BoxDecoration(
                   color: bgWhite,
@@ -224,10 +216,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 24),
-
-              // ── Footer ──────────────────────────────────────────────
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

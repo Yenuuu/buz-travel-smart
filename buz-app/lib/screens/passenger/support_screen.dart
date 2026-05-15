@@ -1,3 +1,4 @@
+// Purpose: Builds the Support screen for the passenger area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';

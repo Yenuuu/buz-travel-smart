@@ -1,3 +1,4 @@
+// Purpose: Builds the Register Driver screen for the owner area of the Flutter app.
 import 'dart:convert';
 import 'dart:typed_data';
 

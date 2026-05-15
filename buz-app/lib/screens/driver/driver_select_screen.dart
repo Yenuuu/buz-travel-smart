@@ -1,3 +1,4 @@
+// Purpose: Builds the Driver Select screen for the driver area of the Flutter app.
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../constants.dart';

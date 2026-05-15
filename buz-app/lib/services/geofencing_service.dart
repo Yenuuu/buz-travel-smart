@@ -1,3 +1,4 @@
+// Purpose: Checks whether an onboard passenger remains near the active bus.
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -53,11 +54,8 @@ class GeofencingService {
     );
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // startMonitoring
-  // Polls every 15s: gets GPS position → POST /api/trips/geofence-check
   // Calls onBusNearby with the list of nearby buses if any found.
-  // ──────────────────────────────────────────────────────────────────────────
   void startMonitoring({required Function(List<dynamic>) onBusNearby}) {
     _geofenceTimer?.cancel();
     _geofenceTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
@@ -134,19 +132,14 @@ class GeofencingService {
     });
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // stopMonitoring
-  // ──────────────────────────────────────────────────────────────────────────
   void stopMonitoring() {
     _geofenceTimer?.cancel();
     _geofenceTimer = null;
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // startOnboardVerification
-  // Polls every 60s: gets GPS → POST /api/trips/verify-still-onboard
   // Calls onAlightDetected() if server returns onBoard: false
-  // ──────────────────────────────────────────────────────────────────────────
   void startOnboardVerification({
     required String boardingSessionId,
     required VoidCallback onAlightDetected,
@@ -197,9 +190,7 @@ class GeofencingService {
     });
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // stopVerification
-  // ──────────────────────────────────────────────────────────────────────────
   void stopVerification() {
     _onboardTimer?.cancel();
     _onboardTimer = null;

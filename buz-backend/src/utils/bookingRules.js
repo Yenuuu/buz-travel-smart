@@ -1,9 +1,10 @@
+// Purpose: Validates booking dates, ticket counts, seat selection, and seat-plan parsing.
 const MAX_TICKETS_PER_RESERVATION = 5;
 const BOOKING_WINDOW_DAYS = 3;
-const BOOKING_TIME_ZONE = 'Asia/Colombo';
+const BOOKING_TIME_ZONE = "Asia/Colombo";
 
 function parseCalendarDate(date) {
-  const match = String(date ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const match = String(date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
 
   const year = Number(match[1]);
@@ -26,15 +27,15 @@ function formatDateOnly(date, timeZone = BOOKING_TIME_ZONE) {
   const parsedDate = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(parsedDate.getTime())) return null;
 
-  const parts = new Intl.DateTimeFormat('en', {
+  const parts = new Intl.DateTimeFormat("en", {
     timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   }).formatToParts(parsedDate);
   const values = Object.fromEntries(
     parts
-      .filter((part) => part.type !== 'literal')
+      .filter((part) => part.type !== "literal")
       .map((part) => [part.type, part.value]),
   );
 
@@ -69,12 +70,12 @@ function dateRangeForBooking(date) {
 function validateBookingDate(date, now = new Date()) {
   const { parsedDate, startOfDay, endOfDay } = dateRangeForBooking(date);
   if (Number.isNaN(parsedDate.getTime())) {
-    return { error: 'Valid booking date is required' };
+    return { error: "Valid booking date is required" };
   }
 
   const window = bookingWindow(now);
   if (endOfDay < window.start || startOfDay > window.end) {
-    return { error: 'Booking date must be from today to 3 days ahead' };
+    return { error: "Booking date must be from today to 3 days ahead" };
   }
 
   return { parsedDate, startOfDay, endOfDay };
@@ -98,13 +99,13 @@ function normalizeSeatPlan(plan) {
   return seats
     .flat(Infinity)
     .map((seat) => {
-      if (typeof seat === 'string') return seat;
-      if (seat && typeof seat === 'object') {
+      if (typeof seat === "string") return seat;
+      if (seat && typeof seat === "object") {
         return seat.label ?? seat.seatNumber ?? seat.number ?? seat.name;
       }
       return null;
     })
-    .filter((seat) => typeof seat === 'string' && seat.trim().length > 0)
+    .filter((seat) => typeof seat === "string" && seat.trim().length > 0)
     .map((seat) => seat.trim());
 }
 
@@ -114,7 +115,7 @@ function validateTicketSelection(seatNumbers, ticketCount) {
     seatNumbers.length > MAX_TICKETS_PER_RESERVATION ||
     ticketCount !== seatNumbers.length
   ) {
-    return { error: 'You can reserve 1 to 5 tickets only.' };
+    return { error: "You can reserve 1 to 5 tickets only." };
   }
 
   return { ok: true };
@@ -122,7 +123,7 @@ function validateTicketSelection(seatNumbers, ticketCount) {
 
 function calculateFare(fareRecord, busType) {
   if (!fareRecord) return 0;
-  return fareRecord.basePrice + (busType === 'AC' ? fareRecord.acSurcharge : 0);
+  return fareRecord.basePrice + (busType === "AC" ? fareRecord.acSurcharge : 0);
 }
 
 module.exports = {

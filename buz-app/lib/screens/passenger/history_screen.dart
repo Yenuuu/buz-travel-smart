@@ -1,3 +1,4 @@
+// Purpose: Builds the History screen for the passenger area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -160,7 +161,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Route row ─────────────────────────────────────────────
             Row(
               children: [
                 const Icon(Icons.radio_button_checked,
@@ -192,10 +192,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ],
             ),
-
             const Divider(height: 20),
-
-            // ── Details row ───────────────────────────────────────────
             Row(
               children: [
                 Icon(Icons.directions_bus, size: 15, color: textMuted),
@@ -226,7 +223,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         color: successGreen)),
               ],
             ),
-
             if (dateLabel.isNotEmpty) ...[
               const SizedBox(height: 6),
               Row(
@@ -238,8 +234,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ],
               ),
             ],
-
-            // ── Star rating ───────────────────────────────────────────
             if (rating != null) ...[
               const SizedBox(height: 10),
               Row(

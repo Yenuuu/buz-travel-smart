@@ -1,3 +1,4 @@
+// Purpose: Tests stop search, booking, payment, driver bookings, and trip lifecycle integration flows.
 process.env.NODE_ENV = "test";
 
 const assert = require("node:assert/strict");

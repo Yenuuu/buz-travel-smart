@@ -1,3 +1,4 @@
+// Purpose: Builds the Register Bus screen for the owner area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
@@ -32,7 +33,6 @@ class _RegisterBusScreenState extends State<RegisterBusScreen> {
 
   Future<void> _loadRoutes() async {
     try {
-      // Changed to use the owner-accessible route listing
       final routes = await _apiService.get('/api/owner/routes');
       setState(() => _routes = routes);
     } catch (e) {

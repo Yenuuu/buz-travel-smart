@@ -1,3 +1,4 @@
+// Purpose: Builds the Confirmation screen for the booking area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';

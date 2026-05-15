@@ -1,10 +1,11 @@
-process.env.NODE_ENV = 'test';
+// Purpose: Tests registration, email verification, and password reset OTP flows end to end.
+process.env.NODE_ENV = "test";
 
-const assert = require('node:assert/strict');
-const test = require('node:test');
+const assert = require("node:assert/strict");
+const test = require("node:test");
 
-const prisma = require('../../src/utils/prisma');
-const { server } = require('../../server');
+const prisma = require("../../src/utils/prisma");
+const { server } = require("../../server");
 
 let baseUrl;
 let prefix;
@@ -14,7 +15,7 @@ async function request(path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
-      'content-type': 'application/json',
+      "content-type": "application/json",
       ...(options.headers || {}),
     },
   });
@@ -33,7 +34,7 @@ async function expectJson(path, options = {}) {
 
 test.before(async () => {
   await new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
   baseUrl = `http://${address.address}:${address.port}`;
@@ -47,18 +48,18 @@ test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-test('registration requires email verification before login', async () => {
+test("registration requires email verification before login", async () => {
   const email = `${prefix}-passenger@buz.test`;
   createdEmails.push(email);
 
-  const registered = await expectJson('/api/auth/register', {
-    method: 'POST',
+  const registered = await expectJson("/api/auth/register", {
+    method: "POST",
     body: JSON.stringify({
-      name: 'OTP Passenger',
+      name: "OTP Passenger",
       email,
-      phone: '0700000100',
-      password: 'pass1234',
-      role: 'PASSENGER',
+      phone: "0700000100",
+      password: "pass1234",
+      role: "PASSENGER",
     }),
   });
 
@@ -66,14 +67,14 @@ test('registration requires email verification before login', async () => {
   assert.equal(registered.user.emailVerified, false);
   assert.match(registered.devOtp, /^\d{6}$/);
 
-  const resent = await expectJson('/api/auth/register', {
-    method: 'POST',
+  const resent = await expectJson("/api/auth/register", {
+    method: "POST",
     body: JSON.stringify({
-      name: 'OTP Passenger Updated',
+      name: "OTP Passenger Updated",
       email,
-      phone: '0700000199',
-      password: 'pass1234',
-      role: 'PASSENGER',
+      phone: "0700000199",
+      password: "pass1234",
+      role: "PASSENGER",
     }),
   });
   assert.equal(resent.emailVerificationRequired, true);
@@ -81,84 +82,84 @@ test('registration requires email verification before login', async () => {
   assert.equal(resent.devOtp, undefined);
   assert.match(resent.message, /already sent/i);
 
-  const blockedLogin = await request('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password: 'pass1234' }),
+  const blockedLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "pass1234" }),
   });
   assert.equal(blockedLogin.response.status, 403);
   assert.equal(blockedLogin.data.emailVerificationRequired, true);
   assert.equal(blockedLogin.data.devOtp, undefined);
 
-  const verified = await expectJson('/api/auth/verify-email', {
-    method: 'POST',
+  const verified = await expectJson("/api/auth/verify-email", {
+    method: "POST",
     body: JSON.stringify({ email, otp: registered.devOtp }),
   });
   assert.ok(verified.token);
   assert.equal(verified.user.emailVerified, true);
 
-  const login = await expectJson('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password: 'pass1234' }),
+  const login = await expectJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "pass1234" }),
   });
   assert.ok(login.token);
 
-  const duplicate = await request('/api/auth/register', {
-    method: 'POST',
+  const duplicate = await request("/api/auth/register", {
+    method: "POST",
     body: JSON.stringify({
-      name: 'Duplicate Passenger',
+      name: "Duplicate Passenger",
       email,
-      phone: '0700000102',
-      password: 'pass1234',
-      role: 'PASSENGER',
+      phone: "0700000102",
+      password: "pass1234",
+      role: "PASSENGER",
     }),
   });
   assert.equal(duplicate.response.status, 409);
-  assert.equal(duplicate.data.error, 'Email is already registered');
+  assert.equal(duplicate.data.error, "Email is already registered");
 });
 
-test('forgot password OTP resets local passenger password', async () => {
+test("forgot password OTP resets local passenger password", async () => {
   const email = `${prefix}-reset@buz.test`;
   createdEmails.push(email);
 
-  const registered = await expectJson('/api/auth/register', {
-    method: 'POST',
+  const registered = await expectJson("/api/auth/register", {
+    method: "POST",
     body: JSON.stringify({
-      name: 'Reset Passenger',
+      name: "Reset Passenger",
       email,
-      phone: '0700000101',
-      password: 'oldpass123',
-      role: 'PASSENGER',
+      phone: "0700000101",
+      password: "oldpass123",
+      role: "PASSENGER",
     }),
   });
-  await expectJson('/api/auth/verify-email', {
-    method: 'POST',
+  await expectJson("/api/auth/verify-email", {
+    method: "POST",
     body: JSON.stringify({ email, otp: registered.devOtp }),
   });
 
-  const reset = await expectJson('/api/auth/forgot-password', {
-    method: 'POST',
+  const reset = await expectJson("/api/auth/forgot-password", {
+    method: "POST",
     body: JSON.stringify({ email }),
   });
   assert.match(reset.devOtp, /^\d{6}$/);
 
-  await expectJson('/api/auth/reset-password', {
-    method: 'POST',
+  await expectJson("/api/auth/reset-password", {
+    method: "POST",
     body: JSON.stringify({
       email,
       otp: reset.devOtp,
-      password: 'newpass123',
+      password: "newpass123",
     }),
   });
 
-  const oldLogin = await request('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password: 'oldpass123' }),
+  const oldLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "oldpass123" }),
   });
   assert.equal(oldLogin.response.status, 401);
 
-  const newLogin = await expectJson('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password: 'newpass123' }),
+  const newLogin = await expectJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "newpass123" }),
   });
   assert.ok(newLogin.token);
 });

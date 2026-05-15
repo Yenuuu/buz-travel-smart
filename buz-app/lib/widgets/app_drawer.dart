@@ -1,3 +1,4 @@
+// Purpose: Builds the passenger side drawer and navigation actions.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants.dart';
@@ -53,7 +54,6 @@ class _AppDrawerState extends State<AppDrawer> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: Column(
         children: [
-          // ── Drawer Header ───────────────────────────────────────────
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(24, 60, 24, 32),
@@ -92,8 +92,6 @@ class _AppDrawerState extends State<AppDrawer> {
               ],
             ),
           ),
-
-          // ── Navigation Items ────────────────────────────────────────
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
@@ -102,9 +100,7 @@ class _AppDrawerState extends State<AppDrawer> {
                     () => _openPassengerPage('/profile')),
                 _buildDrawerItem(Icons.history_rounded, "Travel History",
                     () => _openPassengerPage('/history')),
-                _buildDrawerItem(
-                    Icons.payment_rounded,
-                    "Payment Methods",
+                _buildDrawerItem(Icons.payment_rounded, "Payment Methods",
                     () => _openPassengerPage('/payment-methods')),
                 _buildDrawerItem(Icons.settings_outlined, "Settings",
                     () => _openPassengerPage('/settings')),
@@ -116,8 +112,6 @@ class _AppDrawerState extends State<AppDrawer> {
               ],
             ),
           ),
-
-          // ── Logout ──────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.all(24.0),
             child: OutlinedButton.icon(

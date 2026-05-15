@@ -1,3 +1,4 @@
+// Purpose: Builds the Profile screen for the passenger area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
@@ -68,12 +69,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : SingleChildScrollView(
               child: Column(
                 children: [
-                  // ── Header Section ──────────────────────────────────────────
                   _buildHeader(),
-
                   const SizedBox(height: 24),
-
-                  // ── Menu Section ────────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(

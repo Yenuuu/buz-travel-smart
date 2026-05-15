@@ -1,8 +1,9 @@
-const express = require('express');
-const argon2 = require('argon2');
-const jwt = require('jsonwebtoken');
-const { body, param, validationResult } = require('express-validator');
-const prisma = require('../utils/prisma');
+// Purpose: Implements bus device login, driver PIN verification, journey bookings, and passenger check-in APIs.
+const express = require("express");
+const argon2 = require("argon2");
+const jwt = require("jsonwebtoken");
+const { body, param, validationResult } = require("express-validator");
+const prisma = require("../utils/prisma");
 const router = express.Router();
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -23,13 +24,13 @@ function normalizeSeatPlan(plan) {
   return seats
     .flat(Infinity)
     .map((seat) => {
-      if (typeof seat === 'string') return seat;
-      if (seat && typeof seat === 'object') {
+      if (typeof seat === "string") return seat;
+      if (seat && typeof seat === "object") {
         return seat.label ?? seat.seatNumber ?? seat.number ?? seat.name;
       }
       return null;
     })
-    .filter((seat) => typeof seat === 'string' && seat.trim().length > 0)
+    .filter((seat) => typeof seat === "string" && seat.trim().length > 0)
     .map((seat) => seat.trim());
 }
 
@@ -41,19 +42,19 @@ function normalizeSeatPlanRows(plan) {
   return rows
     .map((row) =>
       row.map((seat) => {
-        if (typeof seat === 'string') return seat.trim();
-        if (seat && typeof seat === 'object') {
+        if (typeof seat === "string") return seat.trim();
+        if (seat && typeof seat === "object") {
           return (
             seat.label ??
             seat.seatNumber ??
             seat.number ??
             seat.name ??
-            ''
+            ""
           )
             .toString()
             .trim();
         }
-        return '';
+        return "";
       }),
     )
     .filter((row) => row.some((seat) => seat.length > 0));
@@ -69,8 +70,8 @@ function dayRange(date) {
 
 function getBusSession(req) {
   const token =
-    req.get('x-bus-session-token') ||
-    req.get('x-bus-token') ||
+    req.get("x-bus-session-token") ||
+    req.get("x-bus-token") ||
     req.body?.busSessionToken ||
     req.query?.busSessionToken;
 
@@ -78,7 +79,7 @@ function getBusSession(req) {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    if (decoded?.type !== 'busSession' || !decoded?.busId) return null;
+    if (decoded?.type !== "busSession" || !decoded?.busId) return null;
     return decoded;
   } catch (_) {
     return null;
@@ -88,13 +89,14 @@ function getBusSession(req) {
 async function verifyTripDriverAccess(req, res, tripId) {
   const session = getBusSession(req);
   if (!session) {
-    res.status(401).json({ error: 'Unauthorized bus session' });
+    res.status(401).json({ error: "Unauthorized bus session" });
     return null;
   }
 
-  const driverId = req.get('x-driver-id') || req.body?.driverId || req.query?.driverId;
+  const driverId =
+    req.get("x-driver-id") || req.body?.driverId || req.query?.driverId;
   if (!driverId) {
-    res.status(401).json({ error: 'Driver identity is required' });
+    res.status(401).json({ error: "Driver identity is required" });
     return null;
   }
 
@@ -107,12 +109,12 @@ async function verifyTripDriverAccess(req, res, tripId) {
   });
 
   if (!trip || !trip.isActive) {
-    res.status(404).json({ error: 'Trip not active or found' });
+    res.status(404).json({ error: "Trip not active or found" });
     return null;
   }
 
   if (trip.busId !== session.busId || trip.driverId !== driverId) {
-    res.status(403).json({ error: 'Unauthorized driver for this trip' });
+    res.status(403).json({ error: "Unauthorized driver for this trip" });
     return null;
   }
 
@@ -120,7 +122,7 @@ async function verifyTripDriverAccess(req, res, tripId) {
     where: { busId: trip.busId, driverId },
   });
   if (!assignment) {
-    res.status(403).json({ error: 'Driver is not assigned to this bus' });
+    res.status(403).json({ error: "Driver is not assigned to this bus" });
     return null;
   }
 
@@ -132,277 +134,308 @@ function formatBooking(booking) {
     id: booking.id,
     bookingCode: booking.id.slice(0, 8).toUpperCase(),
     seatNumber: booking.seatNumber,
-    passengerName: booking.user?.name ?? 'Unknown Passenger',
-    passengerPhone: booking.user?.phone ?? '',
+    passengerName: booking.user?.name ?? "Unknown Passenger",
+    passengerPhone: booking.user?.phone ?? "",
     pickupLocation: booking.fromStop?.name ?? null,
     dropoffLocation: booking.toStop?.name ?? null,
     fromStopName: booking.fromStop?.name ?? null,
     toStopName: booking.toStop?.name ?? null,
     timeSlot: booking.timeSlot,
     travelDate: booking.travelDate,
-    bookingStatus: booking.paymentStatus === 'PAID' ? 'CONFIRMED' : booking.paymentStatus,
+    bookingStatus:
+      booking.paymentStatus === "PAID" ? "CONFIRMED" : booking.paymentStatus,
     paymentStatus: booking.paymentStatus,
-    checkInStatus: booking.checkedInAt ? 'CHECKED_IN' : 'PENDING',
+    checkInStatus: booking.checkedInAt ? "CHECKED_IN" : "PENDING",
     checkedInAt: booking.checkedInAt,
   };
 }
 
 // POST /api/driver/bus-login
-// No auth middleware — uses bus credentials
-router.post('/bus-login', [
-  body('busId').notEmpty().withMessage('busId is required'),
-  body('password').notEmpty().withMessage('password is required')
-], async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+router.post(
+  "/bus-login",
+  [
+    body("busId").notEmpty().withMessage("busId is required"),
+    body("password").notEmpty().withMessage("password is required"),
+  ],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty())
+      return res.status(422).json({ errors: errors.array() });
 
-  const { busId, password } = req.body;
+    const { busId, password } = req.body;
 
-  try {
-    let busDevice = null;
-    
-    // Check if busId is a valid UUID before querying BusDevice
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(busId);
+    try {
+      let busDevice = null;
 
-    if (isUuid) {
-      try {
-        busDevice = await prisma.busDevice.findUnique({
-          where: { busId },
-          include: { bus: { include: { route: true } } }
-        });
-      } catch (e) {
-        // Log query error but continue
-        console.error('[bus-login] UUID lookup failed:', e.message);
+      // Check if busId is a valid UUID before querying BusDevice
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          busId,
+        );
+
+      if (isUuid) {
+        try {
+          busDevice = await prisma.busDevice.findUnique({
+            where: { busId },
+            include: { bus: { include: { route: true } } },
+          });
+        } catch (e) {
+          // Log query error but continue
+          console.error("[bus-login] UUID lookup failed:", e.message);
+        }
       }
-    }
 
-    // Fallback: try finding by plateNumber if UUID lookup failed or input wasn't UUID
-    if (!busDevice) {
-      const bus = await prisma.bus.findUnique({ where: { plateNumber: busId } });
-      if (bus) {
-        busDevice = await prisma.busDevice.findUnique({
-          where: { busId: bus.id },
-          include: { bus: { include: { route: true } } }
+      // Fallback: try finding by plateNumber if UUID lookup failed or input wasn't UUID
+      if (!busDevice) {
+        const bus = await prisma.bus.findUnique({
+          where: { plateNumber: busId },
         });
+        if (bus) {
+          busDevice = await prisma.busDevice.findUnique({
+            where: { busId: bus.id },
+            include: { bus: { include: { route: true } } },
+          });
+        }
       }
+
+      if (!busDevice) {
+        console.warn(
+          `[Login Failure] Bus device not found for ID/Plate: "${busId}"`,
+        );
+        await argon2.hash("dummy");
+        return res.status(401).json({ error: "Bus not found or invalid ID" });
+      }
+
+      const isValid = await argon2.verify(busDevice.passwordHash, password);
+      if (!isValid) {
+        console.warn(
+          `[Login Failure] Incorrect password for Bus: "${busDevice.bus.plateNumber}"`,
+        );
+        return res.status(401).json({ error: "Incorrect bus password" });
+      }
+
+      const busSessionToken = jwt.sign(
+        { busId: busDevice.busId, type: "busSession" },
+        JWT_SECRET,
+        { expiresIn: "8h" },
+      );
+
+      res.json({
+        busInfo: {
+          id: busDevice.bus.id,
+          plateNumber: busDevice.bus.plateNumber,
+          routeId: busDevice.bus.routeId,
+          routeName: busDevice.bus.route.name,
+        },
+        busSessionToken,
+      });
+    } catch (error) {
+      console.error("[POST /api/driver/bus-login]", error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    if (!busDevice) {
-      console.warn(`[Login Failure] Bus device not found for ID/Plate: "${busId}"`);
-      await argon2.hash('dummy');
-      return res.status(401).json({ error: 'Bus not found or invalid ID' });
-    }
-
-    const isValid = await argon2.verify(busDevice.passwordHash, password);
-    if (!isValid) {
-      console.warn(`[Login Failure] Incorrect password for Bus: "${busDevice.bus.plateNumber}"`);
-      return res.status(401).json({ error: 'Incorrect bus password' });
-    }
-
-    const busSessionToken = jwt.sign({ busId: busDevice.busId, type: 'busSession' }, JWT_SECRET, { expiresIn: '8h' });
-
-    res.json({
-      busInfo: {
-        id: busDevice.bus.id,
-        plateNumber: busDevice.bus.plateNumber,
-        routeId: busDevice.bus.routeId,
-        routeName: busDevice.bus.route.name
-      },
-      busSessionToken
-    });
-
-  } catch (error) {
-    console.error('[POST /api/driver/bus-login]', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+  },
+);
 
 // GET /api/driver/assigned-drivers/:busId
-router.get('/assigned-drivers/:busId', [
-  param('busId').notEmpty().withMessage('busId is required')
-], async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+router.get(
+  "/assigned-drivers/:busId",
+  [param("busId").notEmpty().withMessage("busId is required")],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty())
+      return res.status(422).json({ errors: errors.array() });
 
-  const { busId } = req.params;
+    const { busId } = req.params;
 
-  try {
-    const assignments = await prisma.busDriverAssignment.findMany({
-      where: {
-        busId,
-        driver: {
-          status: 'APPROVED'
-        }
-      },
-      include: {
-        driver: {
-          select: {
-            id: true,
-            name: true
-          }
-        }
-      }
-    });
+    try {
+      const assignments = await prisma.busDriverAssignment.findMany({
+        where: {
+          busId,
+          driver: {
+            status: "APPROVED",
+          },
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
 
-    const drivers = assignments.map(a => a.driver);
-    res.json(drivers);
-
-  } catch (error) {
-    console.error('[GET /api/driver/assigned-drivers/:busId]', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+      const drivers = assignments.map((a) => a.driver);
+      res.json(drivers);
+    } catch (error) {
+      console.error("[GET /api/driver/assigned-drivers/:busId]", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 // POST /api/driver/verify-pin
-router.post('/verify-pin', [
-  body('driverId').notEmpty().withMessage('driverId is required'),
-  body('pin').notEmpty().withMessage('pin is required')
-], async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+router.post(
+  "/verify-pin",
+  [
+    body("driverId").notEmpty().withMessage("driverId is required"),
+    body("pin").notEmpty().withMessage("pin is required"),
+  ],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty())
+      return res.status(422).json({ errors: errors.array() });
 
-  const { driverId, pin } = req.body;
+    const { driverId, pin } = req.body;
 
-  try {
-    const driver = await prisma.driver.findUnique({
-      where: { id: driverId }
-    });
+    try {
+      const driver = await prisma.driver.findUnique({
+        where: { id: driverId },
+      });
 
-    if (!driver || driver.status !== 'APPROVED') {
-       await argon2.hash('dummy');
-       return res.status(401).json({ error: 'Invalid driver or PIN' });
+      if (!driver || driver.status !== "APPROVED") {
+        await argon2.hash("dummy");
+        return res.status(401).json({ error: "Invalid driver or PIN" });
+      }
+
+      const isValid = await argon2.verify(driver.pinHash, pin);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid PIN" });
+      }
+
+      res.json({
+        verified: true,
+        driverName: driver.name,
+      });
+    } catch (error) {
+      console.error("[POST /api/driver/verify-pin]", error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    const isValid = await argon2.verify(driver.pinHash, pin);
-    if (!isValid) {
-      return res.status(401).json({ error: 'Invalid PIN' });
-    }
-
-    res.json({
-      verified: true,
-      driverName: driver.name
-    });
-
-  } catch (error) {
-    console.error('[POST /api/driver/verify-pin]', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+  },
+);
 
 // GET /api/driver/trips/:tripId/bookings
-router.get('/trips/:tripId/bookings', [
-  param('tripId').notEmpty().withMessage('tripId is required'),
-], async (req, res) => {
-  if (handleValidation(req, res)) return;
+router.get(
+  "/trips/:tripId/bookings",
+  [param("tripId").notEmpty().withMessage("tripId is required")],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
 
-  const { tripId } = req.params;
+    const { tripId } = req.params;
 
-  try {
-    const trip = await verifyTripDriverAccess(req, res, tripId);
-    if (!trip) return;
-
-    const { start, end } = dayRange(trip.startedAt);
-    const bookings = await prisma.seatBooking.findMany({
-      where: {
-        busId: trip.busId,
-        paymentStatus: 'PAID',
-        travelDate: { gte: start, lte: end },
-      },
-      orderBy: [{ seatNumber: 'asc' }, { createdAt: 'asc' }],
-      include: {
-        user: { select: { id: true, name: true, phone: true } },
-        fromStop: { select: { id: true, name: true } },
-        toStop: { select: { id: true, name: true } },
-      },
-    });
-
-    let seatLayout = [];
-    let seatLayoutRows = [];
     try {
-      if (trip.bus.seatPlanJson) {
-        const parsedSeatPlan = JSON.parse(trip.bus.seatPlanJson);
-        seatLayout = normalizeSeatPlan(parsedSeatPlan);
-        seatLayoutRows = normalizeSeatPlanRows(parsedSeatPlan);
-      }
-    } catch (_) {
-      seatLayout = [];
-      seatLayoutRows = [];
-    }
+      const trip = await verifyTripDriverAccess(req, res, tripId);
+      if (!trip) return;
 
-    res.json({
-      trip: {
-        id: trip.id,
-        busId: trip.busId,
-        plateNumber: trip.bus.plateNumber,
-        driverId: trip.driverId,
-        driverName: trip.driver.name,
-        startedAt: trip.startedAt,
-      },
-      seatLayout,
-      seatLayoutRows,
-      bookings: bookings.map(formatBooking),
-    });
-  } catch (error) {
-    console.error('[GET /api/driver/trips/:tripId/bookings]', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+      const { start, end } = dayRange(trip.startedAt);
+      const bookings = await prisma.seatBooking.findMany({
+        where: {
+          busId: trip.busId,
+          paymentStatus: "PAID",
+          travelDate: { gte: start, lte: end },
+        },
+        orderBy: [{ seatNumber: "asc" }, { createdAt: "asc" }],
+        include: {
+          user: { select: { id: true, name: true, phone: true } },
+          fromStop: { select: { id: true, name: true } },
+          toStop: { select: { id: true, name: true } },
+        },
+      });
+
+      let seatLayout = [];
+      let seatLayoutRows = [];
+      try {
+        if (trip.bus.seatPlanJson) {
+          const parsedSeatPlan = JSON.parse(trip.bus.seatPlanJson);
+          seatLayout = normalizeSeatPlan(parsedSeatPlan);
+          seatLayoutRows = normalizeSeatPlanRows(parsedSeatPlan);
+        }
+      } catch (_) {
+        seatLayout = [];
+        seatLayoutRows = [];
+      }
+
+      res.json({
+        trip: {
+          id: trip.id,
+          busId: trip.busId,
+          plateNumber: trip.bus.plateNumber,
+          driverId: trip.driverId,
+          driverName: trip.driver.name,
+          startedAt: trip.startedAt,
+        },
+        seatLayout,
+        seatLayoutRows,
+        bookings: bookings.map(formatBooking),
+      });
+    } catch (error) {
+      console.error("[GET /api/driver/trips/:tripId/bookings]", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 // PATCH /api/driver/bookings/:bookingId/check-in
-router.patch('/bookings/:bookingId/check-in', [
-  param('bookingId').notEmpty().withMessage('bookingId is required'),
-  body('tripId').notEmpty().withMessage('tripId is required'),
-], async (req, res) => {
-  if (handleValidation(req, res)) return;
+router.patch(
+  "/bookings/:bookingId/check-in",
+  [
+    param("bookingId").notEmpty().withMessage("bookingId is required"),
+    body("tripId").notEmpty().withMessage("tripId is required"),
+  ],
+  async (req, res) => {
+    if (handleValidation(req, res)) return;
 
-  const { bookingId } = req.params;
-  const { tripId } = req.body;
+    const { bookingId } = req.params;
+    const { tripId } = req.body;
 
-  try {
-    const trip = await verifyTripDriverAccess(req, res, tripId);
-    if (!trip) return;
+    try {
+      const trip = await verifyTripDriverAccess(req, res, tripId);
+      if (!trip) return;
 
-    const { start, end } = dayRange(trip.startedAt);
-    const booking = await prisma.seatBooking.findFirst({
-      where: {
-        id: bookingId,
-        busId: trip.busId,
-        paymentStatus: 'PAID',
-        travelDate: { gte: start, lte: end },
-      },
-      include: {
-        user: { select: { id: true, name: true, phone: true } },
-        fromStop: { select: { id: true, name: true } },
-        toStop: { select: { id: true, name: true } },
-      },
-    });
+      const { start, end } = dayRange(trip.startedAt);
+      const booking = await prisma.seatBooking.findFirst({
+        where: {
+          id: bookingId,
+          busId: trip.busId,
+          paymentStatus: "PAID",
+          travelDate: { gte: start, lte: end },
+        },
+        include: {
+          user: { select: { id: true, name: true, phone: true } },
+          fromStop: { select: { id: true, name: true } },
+          toStop: { select: { id: true, name: true } },
+        },
+      });
 
-    if (!booking) {
-      return res.status(404).json({ error: 'Booking not found for this active trip' });
+      if (!booking) {
+        return res
+          .status(404)
+          .json({ error: "Booking not found for this active trip" });
+      }
+
+      if (booking.checkedInAt) {
+        return res.status(409).json({ error: "Booking already checked in" });
+      }
+
+      const updated = await prisma.seatBooking.update({
+        where: { id: bookingId },
+        data: { checkedInAt: new Date() },
+        include: {
+          user: { select: { id: true, name: true, phone: true } },
+          fromStop: { select: { id: true, name: true } },
+          toStop: { select: { id: true, name: true } },
+        },
+      });
+
+      res.json({
+        message: "Passenger checked in",
+        booking: formatBooking(updated),
+      });
+    } catch (error) {
+      console.error("[PATCH /api/driver/bookings/:bookingId/check-in]", error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    if (booking.checkedInAt) {
-      return res.status(409).json({ error: 'Booking already checked in' });
-    }
-
-    const updated = await prisma.seatBooking.update({
-      where: { id: bookingId },
-      data: { checkedInAt: new Date() },
-      include: {
-        user: { select: { id: true, name: true, phone: true } },
-        fromStop: { select: { id: true, name: true } },
-        toStop: { select: { id: true, name: true } },
-      },
-    });
-
-    res.json({
-      message: 'Passenger checked in',
-      booking: formatBooking(updated),
-    });
-  } catch (error) {
-    console.error('[PATCH /api/driver/bookings/:bookingId/check-in]', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+  },
+);
 
 module.exports = router;

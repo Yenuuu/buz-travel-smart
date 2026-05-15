@@ -1,3 +1,4 @@
+// Purpose: Builds the Chatbot screen for the chatbot area of the Flutter app.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -179,7 +180,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       ),
       body: Column(
         children: [
-          // ── App Bar Extension / Lang Chip ────────────────────────────────
           Container(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             color: primaryBlue.withValues(alpha: 0.05),
@@ -196,8 +196,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ],
             ),
           ),
-
-          // ── Chat Messages ────────────────────────────────────────────────
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
@@ -210,7 +208,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               },
             ),
           ),
-
           if (_isTyping)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -229,8 +226,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 ],
               ),
             ),
-
-          // ── Message Input ────────────────────────────────────────────────
           _buildInputArea(),
         ],
       ),

@@ -1,3 +1,4 @@
+// Purpose: Groups multi-seat bookings so passengers see one reservation instead of duplicate tickets.
 List<Map<String, dynamic>> groupPassengerBookings(List<dynamic> bookings) {
   final grouped = <String, Map<String, dynamic>>{};
 

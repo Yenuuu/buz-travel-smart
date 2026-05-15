@@ -1,6 +1,7 @@
-const argon2 = require('argon2');
-const crypto = require('crypto');
-const prisma = require('./prisma');
+// Purpose: Creates, throttles, and verifies OTP challenges for verification and password reset.
+const argon2 = require("argon2");
+const crypto = require("crypto");
+const prisma = require("./prisma");
 
 const OTP_EXPIRY_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
@@ -26,7 +27,7 @@ async function createOtp({ userId, email, purpose }) {
       expiresAt: { gt: new Date() },
       createdAt: { gte: cooldownStart },
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
   });
 
   if (recentChallenge) {
@@ -66,12 +67,12 @@ async function verifyOtp({ email, purpose, code }) {
       usedAt: null,
       expiresAt: { gt: new Date() },
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
     include: { user: true },
   });
 
   if (!challenge) {
-    return { error: 'OTP is invalid or expired' };
+    return { error: "OTP is invalid or expired" };
   }
 
   if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
@@ -79,7 +80,7 @@ async function verifyOtp({ email, purpose, code }) {
       where: { id: challenge.id },
       data: { usedAt: new Date() },
     });
-    return { error: 'Too many OTP attempts. Please request a new code.' };
+    return { error: "Too many OTP attempts. Please request a new code." };
   }
 
   const valid = await argon2.verify(challenge.codeHash, code);
@@ -88,7 +89,7 @@ async function verifyOtp({ email, purpose, code }) {
       where: { id: challenge.id },
       data: { attempts: { increment: 1 } },
     });
-    return { error: 'Incorrect OTP code' };
+    return { error: "Incorrect OTP code" };
   }
 
   await prisma.otpCode.update({

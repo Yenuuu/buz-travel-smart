@@ -1,3 +1,4 @@
+// Purpose: Builds the Edit Profile screen for the passenger area of the Flutter app.
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -65,7 +66,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _isSaving = true);
 
-    // Simulate API call for now as requested
     await Future.delayed(const Duration(seconds: 1));
 
     if (mounted) {

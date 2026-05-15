@@ -1,3 +1,4 @@
+// Purpose: Builds the Admin Home screen for the admin area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
@@ -122,8 +123,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       fontWeight: FontWeight.bold,
                       color: textDark)),
               const SizedBox(height: 16),
-
-              // ── Stats Grid ──────────────────────────────────────────────
               GridView.count(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -141,7 +140,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   _buildStatCard('Total Routes', _totalRoutes, Icons.alt_route),
                 ],
               ),
-
               const SizedBox(height: 32),
               Text('Management',
                   style: GoogleFonts.poppins(
@@ -149,8 +147,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       fontWeight: FontWeight.bold,
                       color: textDark)),
               const SizedBox(height: 16),
-
-              // ── Navigation Buttons ──────────────────────────────────────
               _buildNavButton(
                 title: 'Approvals',
                 subtitle: 'Manage bus and driver registrations',

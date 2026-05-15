@@ -1,4 +1,5 @@
-const jwt = require('jsonwebtoken');
+// Purpose: Creates and verifies JWT tokens used by authenticated backend requests.
+const jwt = require("jsonwebtoken");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -9,7 +10,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
  * @returns {string} signed JWT
  */
 function generateToken(userId, role) {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: "30d" });
 }
 
 /**

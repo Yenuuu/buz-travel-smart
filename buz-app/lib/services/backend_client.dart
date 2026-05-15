@@ -1,3 +1,4 @@
+// Purpose: Selects the correct backend URL for Chrome, emulator, and physical phone testing.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

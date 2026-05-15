@@ -1,3 +1,4 @@
+// Purpose: Tests that the driver registration screen exposes the required document upload fields.
 import 'package:buz_app/screens/owner/register_driver_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

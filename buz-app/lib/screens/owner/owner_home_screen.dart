@@ -1,3 +1,4 @@
+// Purpose: Builds the Owner Home screen for the owner area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';

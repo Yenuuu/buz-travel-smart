@@ -1,3 +1,4 @@
+// Purpose: Builds the Driver Login screen for the driver area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/api_service.dart';

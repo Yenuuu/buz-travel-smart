@@ -1,8 +1,11 @@
+// Purpose: Builds the Admin Home screen for the admin area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../constants.dart';
 import '../../services/api_service.dart';
-import '../../services/auth_service.dart';
+import '../../services/backend_client.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -13,7 +16,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final ApiService _api = ApiService();
-  final AuthService _auth = AuthService();
+  IO.Socket? _alertSocket;
 
   int _pendingBuses = 0;
   int _pendingDrivers = 0;
@@ -24,7 +27,56 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchStats();
+    _fetchStats().whenComplete(() {
+      if (mounted) _connectAdminAlerts();
+    });
+  }
+
+  @override
+  void dispose() {
+    _alertSocket?.disconnect();
+    _alertSocket?.dispose();
+    super.dispose();
+  }
+
+  void _connectAdminAlerts() {
+    _alertSocket?.disconnect();
+    _alertSocket?.dispose();
+
+    _alertSocket = IO.io(
+      BackendClient.lastSuccessfulBaseUrl ?? SOCKET_URL,
+      <String, dynamic>{
+        'transports': ['websocket'],
+        'autoConnect': false,
+        'reconnection': true,
+      },
+    );
+
+    _alertSocket!.onConnect((_) {
+      _alertSocket!.emit('join-admin-alerts');
+    });
+
+    _alertSocket!.on('sos_alert', (data) {
+      if (!mounted) return;
+      final busPlate = data is Map ? data['busPlate'] : null;
+      final routeName = data is Map ? data['routeName'] : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: sosRed,
+          content: Text(
+            'SOS alert: ${busPlate ?? 'Bus'} ${routeName == null ? '' : 'on $routeName'}',
+            style: GoogleFonts.inter(color: Colors.white),
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            textColor: Colors.white,
+            onPressed: () => Navigator.pushNamed(context, '/active-buses'),
+          ),
+        ),
+      );
+    });
+
+    _alertSocket!.connect();
   }
 
   Future<void> _fetchStats() async {
@@ -51,26 +103,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-  void _logout() async {
-    await _auth.logout();
-    if (mounted) Navigator.pushReplacementNamed(context, '/login');
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: surfaceBlue,
-      appBar: AppBar(
-        title: Text('BuZ Admin Panel', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: primaryBlue,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: _logout,
-          ),
-        ],
-      ),
+      appBar: PortalAppBar(title: 'Admin Panel'),
       body: RefreshIndicator(
         onRefresh: _fetchStats,
         color: primaryBlue,
@@ -80,10 +117,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('System Overview', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: textDark)),
+              Text('System Overview',
+                  style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 16),
-              
-              // ── Stats Grid ──────────────────────────────────────────────
               GridView.count(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -92,18 +131,22 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.3,
                 children: [
-                  _buildStatCard('Pending Buses', _pendingBuses, Icons.directions_bus),
-                  _buildStatCard('Pending Drivers', _pendingDrivers, Icons.person_add),
-                  _buildStatCard('Active Trips', _activeTrips, Icons.local_activity),
+                  _buildStatCard(
+                      'Pending Buses', _pendingBuses, Icons.directions_bus),
+                  _buildStatCard(
+                      'Pending Drivers', _pendingDrivers, Icons.person_add),
+                  _buildStatCard(
+                      'Active Trips', _activeTrips, Icons.local_activity),
                   _buildStatCard('Total Routes', _totalRoutes, Icons.alt_route),
                 ],
               ),
-              
               const SizedBox(height: 32),
-              Text('Management', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: textDark)),
+              Text('Management',
+                  style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 16),
-              
-              // ── Navigation Buttons ──────────────────────────────────────
               _buildNavButton(
                 title: 'Approvals',
                 subtitle: 'Manage bus and driver registrations',
@@ -115,6 +158,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 subtitle: 'View and update route network',
                 icon: Icons.map_outlined,
                 route: '/routes',
+              ),
+              _buildNavButton(
+                title: 'Fleet Management',
+                subtitle: 'Edit buses, drivers, passwords and PINs',
+                icon: Icons.manage_accounts_outlined,
+                route: '/fleet-management',
               ),
               _buildNavButton(
                 title: 'Active Buses',
@@ -141,25 +190,44 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       decoration: BoxDecoration(
         color: bgWhite,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, color: primaryBlue, size: 24),
           const SizedBox(height: 8),
-          _isLoading 
-            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-            : Text(count.toString(), style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: textDark)),
-          Text(title, textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+          _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(count.toString(),
+                  style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
         ],
       ),
     );
   }
 
-  Widget _buildNavButton({required String title, required String subtitle, required IconData icon, required String route}) {
+  Widget _buildNavButton(
+      {required String title,
+      required String subtitle,
+      required IconData icon,
+      required String route}) {
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, route).then((_) => _fetchStats()),
+      onTap: () =>
+          Navigator.pushNamed(context, route).then((_) => _fetchStats()),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
@@ -167,13 +235,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           color: bgWhite,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: primaryBlue.withOpacity(0.1)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2))
+          ],
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                  color: primaryBlue.withOpacity(0.1), shape: BoxShape.circle),
               child: Icon(icon, color: primaryBlue, size: 20),
             ),
             const SizedBox(width: 16),
@@ -181,8 +255,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: textDark)),
-                  Text(subtitle, style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                  Text(title,
+                      style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: textDark)),
+                  Text(subtitle,
+                      style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
                 ],
               ),
             ),

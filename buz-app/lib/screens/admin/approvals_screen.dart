@@ -1,7 +1,12 @@
+// Purpose: Builds the Approvals screen for the admin area of the Flutter app.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants.dart';
 import '../../services/api_service.dart';
+import '../../widgets/portal_app_bar.dart';
 
 class ApprovalsScreen extends StatefulWidget {
   const ApprovalsScreen({super.key});
@@ -29,7 +34,11 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
     setState(() => _isLoadingBuses = true);
     try {
       final res = await _api.get('/api/admin/pending-buses');
-      if (mounted) setState(() { _pendingBuses = res; _isLoadingBuses = false; });
+      if (mounted)
+        setState(() {
+          _pendingBuses = res;
+          _isLoadingBuses = false;
+        });
     } catch (e) {
       if (mounted) setState(() => _isLoadingBuses = false);
     }
@@ -39,7 +48,11 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
     setState(() => _isLoadingDrivers = true);
     try {
       final res = await _api.get('/api/admin/pending-drivers');
-      if (mounted) setState(() { _pendingDrivers = res; _isLoadingDrivers = false; });
+      if (mounted)
+        setState(() {
+          _pendingDrivers = res;
+          _isLoadingDrivers = false;
+        });
     } catch (e) {
       if (mounted) setState(() => _isLoadingDrivers = false);
     }
@@ -47,16 +60,25 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
 
   Future<void> _handleAction(String type, String id, bool approve) async {
     final action = approve ? 'approve' : 'reject';
-    final path = '/api/admin/${type}s/$id/$action';
-    
+    final resource = type == 'bus' ? 'buses' : 'drivers';
+    final path = '/api/admin/$resource/$id/$action';
+
     try {
       await _api.patch(path, {});
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${type == 'bus' ? 'Bus' : 'Driver'} ${approve ? 'Approved' : 'Rejected'}')));
-        if (type == 'bus') _fetchBuses(); else _fetchDrivers();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                '${type == 'bus' ? 'Bus' : 'Driver'} ${approve ? 'Approved' : 'Rejected'}')));
+        if (type == 'bus') {
+          _fetchBuses();
+        } else {
+          _fetchDrivers();
+        }
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Action failed: $e')));
     }
   }
 
@@ -64,22 +86,33 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Driver Documents', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Driver Documents',
+                style: GoogleFonts.poppins(
+                    fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
-            Text('NIC: ${driver['nicNumber']}', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+            Text('NIC: ${driver['nicNumber']}',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
-            Row(
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.95,
               children: [
-                Expanded(child: _buildDocPreview('NIC Image', driver['nicImageUrl'])),
-                const SizedBox(width: 16),
-                Expanded(child: _buildDocPreview('License Image', driver['licenseImageUrl'])),
+                _buildDocPreview('NIC Front', driver['nicImageUrl']),
+                _buildDocPreview('NIC Back', driver['nicBackImageUrl']),
+                _buildDocPreview('License Front', driver['licenseImageUrl']),
+                _buildDocPreview('License Back', driver['licenseBackImageUrl']),
               ],
             ),
             const SizedBox(height: 24),
@@ -87,6 +120,27 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
         ),
       ),
     );
+  }
+
+  Uint8List? _dataUrlBytes(String source) {
+    final comma = source.indexOf(',');
+    if (!source.startsWith('data:image') || comma == -1) return null;
+    try {
+      return base64Decode(source.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildDocImage(String source) {
+    final bytes = _dataUrlBytes(source);
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.cover);
+    }
+    return Image.network(source,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            const Center(child: Icon(Icons.broken_image, color: Colors.grey)));
   }
 
   Widget _buildDocPreview(String label, String? url) {
@@ -102,10 +156,13 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.grey.shade300),
           ),
-          child: url != null ? ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.grey))),
-          ) : const Center(child: Icon(Icons.description, color: Colors.grey)),
+          child: url != null && url.isNotEmpty
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: _buildDocImage(url),
+                )
+              : const Center(
+                  child: Icon(Icons.description, color: Colors.grey)),
         ),
       ],
     );
@@ -117,15 +174,12 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       length: 2,
       child: Scaffold(
         backgroundColor: surfaceBlue,
-        appBar: AppBar(
-          title: Text('Approvals', style: GoogleFonts.poppins(color: textDark, fontWeight: FontWeight.bold)),
-          backgroundColor: bgWhite,
-          elevation: 0,
-          iconTheme: const IconThemeData(color: textDark),
+        appBar: PortalAppBar(
+          title: 'Approvals',
           bottom: TabBar(
-            labelColor: primaryBlue,
-            unselectedLabelColor: textMuted,
-            indicatorColor: primaryBlue,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white.withOpacity(0.7),
+            indicatorColor: Colors.white,
             labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold),
             tabs: const [Tab(text: 'Buses'), Tab(text: 'Drivers')],
           ),
@@ -141,7 +195,8 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   }
 
   Widget _buildBusTab() {
-    if (_isLoadingBuses) return const Center(child: CircularProgressIndicator());
+    if (_isLoadingBuses)
+      return const Center(child: CircularProgressIndicator());
     if (_pendingBuses.isEmpty) return _buildEmptyState('No pending buses');
 
     return ListView.builder(
@@ -152,7 +207,8 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   }
 
   Widget _buildDriverTab() {
-    if (_isLoadingDrivers) return const Center(child: CircularProgressIndicator());
+    if (_isLoadingDrivers)
+      return const Center(child: CircularProgressIndicator());
     if (_pendingDrivers.isEmpty) return _buildEmptyState('No pending drivers');
 
     return ListView.builder(
@@ -167,9 +223,12 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inbox_outlined, size: 64, color: textMuted.withOpacity(0.5)),
+          Icon(Icons.inbox_outlined,
+              size: 64, color: textMuted.withOpacity(0.5)),
           const SizedBox(height: 16),
-          Text(msg, style: GoogleFonts.inter(color: textMuted, fontWeight: FontWeight.w500)),
+          Text(msg,
+              style: GoogleFonts.inter(
+                  color: textMuted, fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -183,13 +242,16 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: bgWhite, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: bgWhite, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(bus['plateNumber'], style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(bus['plateNumber'],
+                  style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold, fontSize: 16)),
               const Spacer(),
               _buildTypeChip(isAC),
             ],
@@ -200,9 +262,13 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
           const Divider(height: 24),
           Row(
             children: [
-              Expanded(child: _buildActionButton('REJECT', sosRed, () => _handleAction('bus', bus['id'], false))),
+              Expanded(
+                  child: _buildActionButton('REJECT', sosRed,
+                      () => _handleAction('bus', bus['id'], false))),
               const SizedBox(width: 12),
-              Expanded(child: _buildActionButton('APPROVE', successGreen, () => _handleAction('bus', bus['id'], true))),
+              Expanded(
+                  child: _buildActionButton('APPROVE', successGreen,
+                      () => _handleAction('bus', bus['id'], true))),
             ],
           )
         ],
@@ -218,21 +284,29 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: bgWhite, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(
+            color: bgWhite, borderRadius: BorderRadius.circular(16)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(driver['name'], style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(driver['name'],
+                style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 4),
-            Text('NIC: ${driver['nicNumber']}', style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
+            Text('NIC: ${driver['nicNumber']}',
+                style: GoogleFonts.inter(color: textMuted, fontSize: 13)),
             const SizedBox(height: 8),
             _buildInfoRow(Icons.business_center, 'Owned by: $ownerName'),
             const Divider(height: 24),
             Row(
               children: [
-                Expanded(child: _buildActionButton('REJECT', sosRed, () => _handleAction('driver', driver['id'], false))),
+                Expanded(
+                    child: _buildActionButton('REJECT', sosRed,
+                        () => _handleAction('driver', driver['id'], false))),
                 const SizedBox(width: 12),
-                Expanded(child: _buildActionButton('APPROVE', successGreen, () => _handleAction('driver', driver['id'], true))),
+                Expanded(
+                    child: _buildActionButton('APPROVE', successGreen,
+                        () => _handleAction('driver', driver['id'], true))),
               ],
             )
           ],
@@ -244,8 +318,14 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   Widget _buildTypeChip(bool isAC) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: isAC ? const Color(0xFFE0F2FE) : surfaceBlue, borderRadius: BorderRadius.circular(6)),
-      child: Text(isAC ? '❄️ AC' : 'Non-AC', style: GoogleFonts.inter(fontSize: 11, color: isAC ? Colors.blue : textMuted, fontWeight: FontWeight.bold)),
+      decoration: BoxDecoration(
+          color: isAC ? const Color(0xFFE0F2FE) : surfaceBlue,
+          borderRadius: BorderRadius.circular(6)),
+      child: Text(isAC ? '❄️ AC' : 'Non-AC',
+          style: GoogleFonts.inter(
+              fontSize: 11,
+              color: isAC ? Colors.blue : textMuted,
+              fontWeight: FontWeight.bold)),
     );
   }
 
@@ -256,7 +336,9 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
         children: [
           Icon(icon, size: 14, color: textMuted),
           const SizedBox(width: 6),
-          Expanded(child: Text(text, style: GoogleFonts.inter(fontSize: 13, color: textDark))),
+          Expanded(
+              child: Text(text,
+                  style: GoogleFonts.inter(fontSize: 13, color: textDark))),
         ],
       ),
     );
@@ -265,8 +347,14 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   Widget _buildActionButton(String label, Color color, VoidCallback onTap) {
     return ElevatedButton(
       onPressed: onTap,
-      style: ElevatedButton.styleFrom(backgroundColor: color, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-      child: Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+      style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          elevation: 0,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+      child: Text(label,
+          style: GoogleFonts.inter(
+              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
     );
   }
 }

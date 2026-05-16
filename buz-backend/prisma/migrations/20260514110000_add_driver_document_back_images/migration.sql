@@ -1,0 +1,2 @@
+ALTER TABLE "Driver" ADD COLUMN IF NOT EXISTS "nicBackImageUrl" TEXT;
+ALTER TABLE "Driver" ADD COLUMN IF NOT EXISTS "licenseBackImageUrl" TEXT;

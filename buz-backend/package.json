@@ -4,14 +4,24 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "check": "node scripts/check-backend.js",
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node --watch server.js",
+    "dev:fresh": "powershell -ExecutionPolicy Bypass -File ../scripts/start-fresh-dev.ps1",
+    "prisma:validate": "prisma validate",
+    "seed": "node prisma/seed.js",
+    "sync:demo-routes": "node scripts/sync-demo-route-100.js",
+    "seed:passenger": "node prisma/seed_passenger.js",
+    "test": "npm run check && npm run test:unit && npm run test:integration",
+    "test:unit": "node --test test/unit/*.test.js",
+    "test:integration": "node --test test/integration/*.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^5.22.0",
     "argon2": "^0.44.0",
     "cors": "^2.8.6",
@@ -21,6 +31,7 @@
     "express-validator": "^7.3.2",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^8.0.7",
     "openai": "^6.34.0",
     "prisma": "^5.22.0",
     "socket.io": "^4.8.3"

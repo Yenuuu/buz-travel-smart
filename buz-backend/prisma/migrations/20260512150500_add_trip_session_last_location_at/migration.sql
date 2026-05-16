@@ -1,0 +1,1 @@
+ALTER TABLE "TripSession" ADD COLUMN IF NOT EXISTS "lastLocationAt" TIMESTAMP(3);

@@ -1,3 +1,4 @@
+// Purpose: Builds the Post Journey Rating screen for the safety area of the Flutter app.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -9,12 +10,14 @@ class PostJourneyRatingScreen extends StatefulWidget {
   const PostJourneyRatingScreen({super.key});
 
   @override
-  State<PostJourneyRatingScreen> createState() => _PostJourneyRatingScreenState();
+  State<PostJourneyRatingScreen> createState() =>
+      _PostJourneyRatingScreenState();
 }
 
-class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with SingleTickerProviderStateMixin {
+class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
-  
+
   String? _journeyHistoryId;
   int _rating = 0;
   final TextEditingController _feedbackController = TextEditingController();
@@ -26,8 +29,10 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-    _scaleAnimation = CurvedAnimation(parent: _animController, curve: Curves.elasticOut);
+    _animController = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 600));
+    _scaleAnimation =
+        CurvedAnimation(parent: _animController, curve: Curves.elasticOut);
     _animController.forward();
   }
 
@@ -35,7 +40,8 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_journeyHistoryId == null) {
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null && args.containsKey('historyId')) {
         _journeyHistoryId = args['historyId'];
       }
@@ -66,8 +72,7 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
       if (mounted) {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not submit rating: $e'))
-        );
+            SnackBar(content: Text('Could not submit rating: $e')));
       }
     }
   }
@@ -89,24 +94,26 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: Container(
-                  width: 80, height: 80,
+                  width: 80,
+                  height: 80,
                   decoration: BoxDecoration(
                     color: successGreen.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_circle, color: successGreen, size: 50),
+                  child: const Icon(Icons.check_circle,
+                      color: successGreen, size: 50),
                 ),
               ),
               const SizedBox(height: 24),
-              
               Text('Journey Complete! 🎉',
-                style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: textDark)),
+                  style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: textDark)),
               const SizedBox(height: 8),
-              
               Text('How was your journey?',
-                style: GoogleFonts.inter(fontSize: 16, color: textMuted)),
+                  style: GoogleFonts.inter(fontSize: 16, color: textMuted)),
               const SizedBox(height: 32),
-
               RatingBar.builder(
                 initialRating: 0,
                 minRating: 1,
@@ -123,7 +130,6 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
                 },
               ),
               const SizedBox(height: 32),
-
               TextField(
                 controller: _feedbackController,
                 maxLines: 3,
@@ -141,28 +147,37 @@ class _PostJourneyRatingScreenState extends State<PostJourneyRatingScreen> with 
                 ),
               ),
               const SizedBox(height: 48),
-
               SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: (_rating == 0 || _isSubmitting) ? null : _submitRating,
+                  onPressed:
+                      (_rating == 0 || _isSubmitting) ? null : _submitRating,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryBlue,
-                    disabledBackgroundColor: Colors.grey.shade200,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    disabledBackgroundColor: surfaceBlue,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),
                   child: _isSubmitting
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text('Submit & Exit', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : Text('Submit & Exit',
+                          style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 16),
-
               TextButton(
                 onPressed: _skip,
-                child: Text('Skip', style: GoogleFonts.inter(fontSize: 15, color: textMuted)),
+                child: Text('Skip',
+                    style: GoogleFonts.inter(fontSize: 15, color: textMuted)),
               ),
             ],
           ),

@@ -1,16 +1,19 @@
-const prisma = require('../utils/prisma');
+// Purpose: Handles live tracking socket rooms and broadcasts bus location updates.
+const prisma = require("../utils/prisma");
 
 /**
  * Haversine formula — returns distance in metres between two lat/lng points.
  */
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Earth radius in metres
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -19,23 +22,35 @@ function haversine(lat1, lon1, lat2, lon2) {
  * Called once from server.js after io is created.
  */
 function registerTrackingHandlers(io) {
-  io.on('connection', (socket) => {
+  io.on("connection", (socket) => {
     console.log(`Client connected: ${socket.id}`);
 
-    // ── join-trip ──────────────────────────────────────────────────────────────
     // Client: { tripSessionId }
-    socket.on('join-trip', ({ tripSessionId }) => {
+    socket.on("join-trip", ({ tripSessionId }) => {
       if (!tripSessionId) return;
       socket.join(`trip-${tripSessionId}`);
       console.log(`Socket ${socket.id} joined room trip-${tripSessionId}`);
     });
 
-    // ── location ───────────────────────────────────────────────────────────────
-    // Client: { tripSessionId, latitude, longitude, speed, timestamp }
-    socket.on('location', async (data) => {
-      const { tripSessionId, latitude, longitude, speed, timestamp } = data;
+    socket.on("join-admin-alerts", () => {
+      socket.join("admin-alerts");
+      console.log(`Socket ${socket.id} joined room admin-alerts`);
+    });
 
-      if (!tripSessionId || latitude == null || longitude == null) return;
+    // Client: { tripSessionId, latitude, longitude, speed, timestamp }
+    socket.on("location", async (data) => {
+      const { tripSessionId, timestamp } = data;
+      const latitude = Number(data.latitude);
+      const longitude = Number(data.longitude);
+      const speed = data.speed == null ? 0 : Number(data.speed);
+      const normalizedSpeed = Number.isFinite(speed) ? speed : 0;
+
+      if (
+        !tripSessionId ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude)
+      )
+        return;
 
       try {
         // Validate: TripSession exists and is active
@@ -44,7 +59,9 @@ function registerTrackingHandlers(io) {
         });
 
         if (!session) {
-          socket.emit('error', { message: 'Trip session not found or not active' });
+          socket.emit("error", {
+            message: "Trip session not found or not active",
+          });
           return;
         }
 
@@ -54,28 +71,54 @@ function registerTrackingHandlers(io) {
           data: {
             currentLatitude: latitude,
             currentLongitude: longitude,
-            currentSpeedKmh: speed ?? 0,
+            currentSpeedKmh: normalizedSpeed,
+            lastLocationAt: new Date(),
           },
         });
 
-        // Broadcast to all clients subscribed to this trip room
-        io.to(`trip-${tripSessionId}`).emit('location_update', {
-          type: 'location',
+        const payload = {
+          type: "location",
           tripSessionId,
           latitude,
           longitude,
-          speedKmh: speed ?? 0,
+          lat: latitude,
+          lng: longitude,
+          currentLatitude: latitude,
+          currentLongitude: longitude,
+          speed: normalizedSpeed,
+          speedKmh: normalizedSpeed,
           timestamp: timestamp ?? new Date().toISOString(),
-        });
+        };
 
+        // Broadcast to all clients subscribed to this trip room
+        io.to(`trip-${tripSessionId}`).emit("location_update", payload);
+        io.to(`trip-${tripSessionId}`).emit("location", payload);
       } catch (err) {
-        console.error(`[socket:location] Error for trip ${tripSessionId}:`, err.message);
+        console.error(
+          `[socket:location] Error for trip ${tripSessionId}:`,
+          err.message,
+        );
       }
     });
 
-    // ── end ────────────────────────────────────────────────────────────────────
+    socket.on("heartbeat", async ({ tripSessionId }) => {
+      if (!tripSessionId) return;
+
+      try {
+        await prisma.tripSession.updateMany({
+          where: { id: tripSessionId, isActive: true },
+          data: { lastLocationAt: new Date() },
+        });
+      } catch (err) {
+        console.error(
+          `[socket:heartbeat] Error for trip ${tripSessionId}:`,
+          err.message,
+        );
+      }
+    });
+
     // Client: { tripSessionId }
-    socket.on('end', async ({ tripSessionId }) => {
+    socket.on("end", async ({ tripSessionId }) => {
       if (!tripSessionId) return;
 
       try {
@@ -84,19 +127,21 @@ function registerTrackingHandlers(io) {
           data: { isActive: false, endedAt: new Date() },
         });
 
-        io.to(`trip-${tripSessionId}`).emit('journey_ended', {
-          type: 'journey_ended',
+        io.to(`trip-${tripSessionId}`).emit("journey_ended", {
+          type: "journey_ended",
           tripSessionId,
         });
 
         console.log(`Trip ${tripSessionId} ended via socket`);
       } catch (err) {
-        console.error(`[socket:end] Error ending trip ${tripSessionId}:`, err.message);
+        console.error(
+          `[socket:end] Error ending trip ${tripSessionId}:`,
+          err.message,
+        );
       }
     });
 
-    // ── disconnect ─────────────────────────────────────────────────────────────
-    socket.on('disconnect', (reason) => {
+    socket.on("disconnect", (reason) => {
       console.log(`Client disconnected: ${socket.id} (${reason})`);
     });
   });
